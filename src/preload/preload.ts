@@ -6,7 +6,7 @@ import type { DependencyPlan } from '../main/core/dependency-engine'
 import type { RuntimeServiceDetails, RuntimeServiceItem, RuntimeStartResult } from '../main/core/runtime-core'
 import type { McpConnectionInput, McpConnectionSummary, McpRegistryPage, McpRegistryServer } from '../shared/mcp'
 import type { LocalIntegrationId, LocalIntegrationStatus } from '../main/integrations/local-integrations'
-import type { McpWorkersConnectionStatus, McpWorkersHealthStatus, McpWorkersSnapshot } from '../main/integrations/mcpworkers-client.js'
+import type { McpWorkersConnectionStatus, McpWorkersHealthStatus, McpWorkersInstanceCredentials, McpWorkersSnapshot } from '../main/integrations/mcpworkers-client.js'
 import type { SecretProviderEntry } from '../main/secrets/secret-provider.js'
 import type { McpWorkersManagerRuntimeState } from '../main/integrations/mcpworkers-manager-runtime.js'
 import type { KarakeepSourceSummary, StorageEntryMetadata, StorageFileContent, StorageListing, StorageSearchResult, StorageSourceSummary } from '../shared/storage.js'
@@ -99,6 +99,8 @@ contextBridge.exposeInMainWorld('api', {
     getSnapshot: (): Promise<McpWorkersSnapshot> => ipcRenderer.invoke('mcpworkers:getSnapshot'),
     checkHealth: (instanceId: string): Promise<unknown> => ipcRenderer.invoke('mcpworkers:checkHealth', instanceId),
     lifecycle: (instanceId: string, action: 'start' | 'stop' | 'restart'): Promise<unknown> => ipcRenderer.invoke('mcpworkers:lifecycle', instanceId, action),
+    getInstanceCredentials: (instanceId: string): Promise<McpWorkersInstanceCredentials> => ipcRenderer.invoke('mcpworkers:getInstanceCredentials', instanceId),
+    assignInstanceCredentials: (instanceId: string, revision: number, references: Record<string, string>): Promise<McpWorkersInstanceCredentials> => ipcRenderer.invoke('mcpworkers:assignInstanceCredentials', instanceId, revision, references),
   },
 
   storage: {
@@ -219,6 +221,8 @@ declare global {
         getSnapshot: () => Promise<McpWorkersSnapshot>
         checkHealth: (instanceId: string) => Promise<unknown>
         lifecycle: (instanceId: string, action: 'start' | 'stop' | 'restart') => Promise<unknown>
+        getInstanceCredentials: (instanceId: string) => Promise<McpWorkersInstanceCredentials>
+        assignInstanceCredentials: (instanceId: string, revision: number, references: Record<string, string>) => Promise<McpWorkersInstanceCredentials>
       }
       storage: {
         getStatus: () => Promise<StorageSourceSummary | null>

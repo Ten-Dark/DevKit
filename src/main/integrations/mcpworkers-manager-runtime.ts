@@ -2,7 +2,8 @@ import net, { type Server, type Socket } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import type { ProcessManager, ProcessLaunchSpec } from '../core/process-manager.js';
 import type { ProcessObservation, ServiceDefinition } from '../core/contracts.js';
-import type { McpWorkersClient } from './mcpworkers-client.js';
+import type { McpWorkersClient } from './mcpworkers-client.js'
+import { createRuntimeCredentialBroker, type RuntimeCredentialBrokerServer, type RuntimeCredentialRequest } from './mcpworkers-credential-broker.js';
 
 export const MCPWORKERS_MANAGER_SERVICE: ServiceDefinition = {
   id: 'mcpworkers-manager',
@@ -40,6 +41,13 @@ export interface McpWorkersManagerRuntimeOptions {
   client: Pick<McpWorkersClient, 'getHealth'>;
   resolveLaunchSpec: () => Promise<ProcessLaunchSpec | null>;
   createShutdownPipe?: () => Promise<RuntimeShutdownPipeServer>;
+  resolveCredential?: (request: RuntimeCredentialRequest) => Promise<string>;
+  credentialBrokerHelperPath?: string;
+  createCredentialBroker?: (options: {
+    helperPath: string;
+    resolveCredential(request: RuntimeCredentialRequest): Promise<string>;
+    verifyManagerProcess(pid: number): Promise<boolean>;
+  }) => Promise<RuntimeCredentialBrokerServer>;
   readinessTimeoutMs?: number;
   readinessPollIntervalMs?: number;
   shutdownTimeoutMs?: number;
@@ -159,6 +167,9 @@ export class McpWorkersManagerRuntime {
   private readonly client: McpWorkersManagerRuntimeOptions['client'];
   private readonly resolveLaunchSpec: McpWorkersManagerRuntimeOptions['resolveLaunchSpec'];
   private readonly createShutdownPipe: () => Promise<RuntimeShutdownPipeServer>;
+  private readonly resolveCredential?: McpWorkersManagerRuntimeOptions['resolveCredential'];
+  private readonly credentialBrokerHelperPath?: string;
+  private readonly createCredentialBroker: NonNullable<McpWorkersManagerRuntimeOptions['createCredentialBroker']>;
   private readonly readinessTimeoutMs: number;
   private readonly readinessPollIntervalMs: number;
   private readonly shutdownTimeoutMs: number;
@@ -170,6 +181,7 @@ export class McpWorkersManagerRuntime {
     detail: 'MCPWorkers Manager has not been checked.',
   };
   private shutdownPipe?: RuntimeShutdownPipeServer;
+  private credentialBroker?: RuntimeCredentialBrokerServer;
   private startedByThisSession = false;
   private startPromise?: Promise<McpWorkersManagerRuntimeState>;
   private shutdownPromise?: Promise<McpWorkersManagerRuntimeState>;
@@ -179,6 +191,9 @@ export class McpWorkersManagerRuntime {
     this.client = options.client;
     this.resolveLaunchSpec = options.resolveLaunchSpec;
     this.createShutdownPipe = options.createShutdownPipe ?? createNamedPipeServer;
+    this.resolveCredential = options.resolveCredential;
+    this.credentialBrokerHelperPath = options.credentialBrokerHelperPath;
+    this.createCredentialBroker = options.createCredentialBroker ?? createRuntimeCredentialBroker;
     this.readinessTimeoutMs = Math.max(500, options.readinessTimeoutMs ?? 15_000);
     this.readinessPollIntervalMs = Math.max(25, options.readinessPollIntervalMs ?? 250);
     this.shutdownTimeoutMs = Math.max(500, options.shutdownTimeoutMs ?? 8_000);
@@ -215,6 +230,8 @@ export class McpWorkersManagerRuntime {
       this.startedByThisSession = false;
       await this.shutdownPipe?.close();
       this.shutdownPipe = undefined;
+      await this.credentialBroker?.close();
+      this.credentialBroker = undefined;
       this.state = {
         state: 'unavailable',
         ownership: 'none',
@@ -300,12 +317,31 @@ export class McpWorkersManagerRuntime {
 
     const pipe = await this.createShutdownPipe();
     this.shutdownPipe = pipe;
+    try {
+      if (this.resolveCredential) {
+        if (!this.credentialBrokerHelperPath) throw new Error('The DevKit credential broker helper is not configured.');
+        this.credentialBroker = await this.createCredentialBroker({
+          helperPath: this.credentialBrokerHelperPath,
+          resolveCredential: this.resolveCredential,
+          verifyManagerProcess: async (pid) => {
+            const observation = await this.processManager.getObservation(MCPWORKERS_MANAGER_SERVICE.id);
+            return observation.state === 'present' && observation.identityVerified === true && observation.pid === pid;
+          },
+        });
+      }
+    } catch (error) {
+      await pipe.close();
+      this.shutdownPipe = undefined;
+      throw error;
+    }
 
     // Recheck immediately before spawn to reduce the external-start race.
     const health = await this.client.getHealth();
     if (health.state === 'reachable') {
       await pipe.close();
       this.shutdownPipe = undefined;
+      await this.credentialBroker?.close();
+      this.credentialBroker = undefined;
       this.state = {
         state: 'external',
         ownership: 'external',
@@ -316,6 +352,8 @@ export class McpWorkersManagerRuntime {
     if (health.state !== 'unavailable') {
       await pipe.close();
       this.shutdownPipe = undefined;
+      await this.credentialBroker?.close();
+      this.credentialBroker = undefined;
       this.state = {
         state: 'blocked',
         ownership: 'none',
@@ -330,6 +368,10 @@ export class McpWorkersManagerRuntime {
         env: {
           ...(launchSpec.env ?? {}),
           DEVKIT_MCPWORKERS_SHUTDOWN_PIPE: pipe.path,
+          ...(this.credentialBroker ? {
+            DEVKIT_MCPWORKERS_SECRET_PIPE: this.credentialBroker.path,
+            DEVKIT_MCPWORKERS_SECRET_CAPABILITY: this.credentialBroker.capability,
+          } : {}),
         },
       });
       this.startedByThisSession = true;
@@ -338,6 +380,12 @@ export class McpWorkersManagerRuntime {
         this.waitForApiReadiness(),
       ]);
       const observation = await this.processManager.getObservation(MCPWORKERS_MANAGER_SERVICE.id);
+      if (this.credentialBroker) {
+        if (observation.state !== 'present' || !observation.identityVerified || !observation.pid) {
+          throw new Error('MCPWorkers Manager process identity could not be verified for credential access.');
+        }
+        await this.credentialBroker.setManagerPid(observation.pid);
+      }
       this.state = {
         state: 'managed',
         ownership: 'devkit',
@@ -392,6 +440,8 @@ export class McpWorkersManagerRuntime {
     if (!this.startedByThisSession) {
       await this.shutdownPipe?.close();
       this.shutdownPipe = undefined;
+      await this.credentialBroker?.close();
+      this.credentialBroker = undefined;
       return this.state;
     }
 
@@ -418,12 +468,16 @@ export class McpWorkersManagerRuntime {
       };
       await this.shutdownPipe?.close();
       this.shutdownPipe = undefined;
+      await this.credentialBroker?.close();
+      this.credentialBroker = undefined;
       this.startedByThisSession = false;
       return this.state;
     }
 
     await this.shutdownPipe?.close();
     this.shutdownPipe = undefined;
+    await this.credentialBroker?.close();
+    this.credentialBroker = undefined;
     this.startedByThisSession = false;
     this.state = {
       state: 'unavailable',
@@ -437,6 +491,8 @@ export class McpWorkersManagerRuntime {
     if (!this.startedByThisSession) {
       await this.shutdownPipe?.close();
       this.shutdownPipe = undefined;
+      await this.credentialBroker?.close();
+      this.credentialBroker = undefined;
       return;
     }
     try {
@@ -455,6 +511,8 @@ export class McpWorkersManagerRuntime {
     }
     await this.shutdownPipe?.close();
     this.shutdownPipe = undefined;
+    await this.credentialBroker?.close();
+    this.credentialBroker = undefined;
     this.startedByThisSession = false;
   }
 }

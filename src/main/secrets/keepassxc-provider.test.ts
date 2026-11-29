@@ -105,6 +105,19 @@ describe('KeePassXCProvider', () => {
     })
   })
 
+  it('clears the in-memory unlock Buffer automatically when the 120-second session expires', () => {
+    vi.useFakeTimers()
+    try {
+      const provider = new KeePassXCProvider({ cliPath: path.resolve('keepassxc-cli') })
+      provider.unlockSession('master-password')
+      expect(provider.hasActiveUnlockSession()).toBe(true)
+      vi.advanceTimersByTime(120_000)
+      expect(provider.hasActiveUnlockSession()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('reuses the short-lived in-memory unlock from entry browsing for the selected credential', async () => {
     directory = await fs.mkdtemp(path.join(os.tmpdir(), 'devkit-kpxc-'))
     const cliPath = path.join(directory, 'keepassxc-cli.exe')
@@ -128,6 +141,10 @@ describe('KeePassXCProvider', () => {
       attribute: 'Password',
       unlockPassword: 'test-master-password',
     })
+    for (let index = 0; index < 31; index += 1) {
+      await expect(provider.resolveSecret({ databasePath, entryPath: 'Group/DevKitToken' })).resolves.toBe('client-token')
+    }
+    expect(provider.hasActiveUnlockSession()).toBe(false)
     await expect(provider.resolveSecret({ databasePath, entryPath: 'Group/DevKitToken' }))
       .rejects.toThrow(/Select the database again/)
 

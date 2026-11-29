@@ -70,6 +70,13 @@ describe('McpWorkersClient', () => {
     await expect(client.listKeePassEntries('relative.kdbx', 'master-password')).rejects.toThrow(/absolute path/)
   })
 
+  it('requires Worker credential entries to use the same KeePassXC database as the DevKit client token', async () => {
+    const client = await createClient(vi.fn().mockResolvedValue(response(200, { definitions: [] })))
+    await client.connect(reference, 'master-password')
+    await expect(client.listKeePassEntries('D:\\\\Other\\\\vault.kdbx', 'master-password'))
+      .rejects.toThrow(/same KeePassXC database/)
+  })
+
   it('recognizes the documented API v1 liveness response without authenticating', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(response(200, {
       ok: true,
@@ -275,6 +282,48 @@ describe('McpWorkersClient', () => {
     await expect(client.getConnectionStatus()).resolves.toMatchObject({ state: 'error' })
     await expect(client.connect(reference, 'master-password')).resolves.toMatchObject({ state: 'connected' })
     await expect(client.getConnectionStatus()).resolves.toMatchObject({ state: 'connected' })
+  })
+
+  it('loads credential targets and hides provider identifiers from the UI contract', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(response(200, { definitions: [] }))
+      .mockResolvedValueOnce(response(200, {
+        instanceId: '00000000-0000-4000-8000-000000000001', revision: 3,
+        credentials: { 'mcpServers.github.env.GITHUB_TOKEN': { provider: 'devkit-broker', reference: 'Dev Secrets/GitHub' } },
+        targets: [{ target: 'mcpServers.github.env.GITHUB_TOKEN', server: 'github', variable: 'GITHUB_TOKEN', label: 'GitHub token', enabled: true }],
+      }))
+    const client = await createClient(fetchImpl)
+    await client.connect(reference, 'master-password')
+    await expect(client.getInstanceCredentials('00000000-0000-4000-8000-000000000001')).resolves.toEqual({
+      instanceId: '00000000-0000-4000-8000-000000000001', revision: 3,
+      credentials: { 'mcpServers.github.env.GITHUB_TOKEN': 'Dev Secrets/GitHub' },
+      targets: [{ target: 'mcpServers.github.env.GITHUB_TOKEN', server: 'github', variable: 'GITHUB_TOKEN', label: 'GitHub token', enabled: true }],
+    })
+  })
+
+  it('saves credential assignments through the narrow broker provider route', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(response(200, { definitions: [] }))
+      .mockResolvedValueOnce(response(200, { revision: 4 }))
+      .mockResolvedValueOnce(response(200, {
+        instanceId: '00000000-0000-4000-8000-000000000001', revision: 4,
+        credentials: { 'mcpServers.github.env.GITHUB_TOKEN': { provider: 'devkit-broker', reference: 'Dev Secrets/GitHub' } },
+        targets: [{ target: 'mcpServers.github.env.GITHUB_TOKEN', server: 'github', variable: 'GITHUB_TOKEN', label: 'GitHub token', enabled: true }],
+      }))
+    const client = await createClient(fetchImpl)
+    await client.connect(reference, 'master-password')
+    await expect(client.assignInstanceCredentials('00000000-0000-4000-8000-000000000001', 3, {
+      'mcpServers.github.env.GITHUB_TOKEN': 'Dev Secrets/GitHub',
+    })).resolves.toMatchObject({ revision: 4 })
+    expect(fetchImpl).toHaveBeenNthCalledWith(2,
+      new URL('http://127.0.0.1:43127/v1/instances/00000000-0000-4000-8000-000000000001/credentials'),
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ expectedRevision: 3, credentials: {
+          'mcpServers.github.env.GITHUB_TOKEN': { provider: 'devkit-broker', reference: 'Dev Secrets/GitHub' },
+        } }),
+      }),
+    )
   })
 
   it('disconnects by clearing the in-memory token and saved encrypted reference', async () => {

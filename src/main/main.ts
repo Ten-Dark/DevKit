@@ -26,6 +26,9 @@ import { KarakeepStorageProvider } from './storage/karakeep-provider.js'
 import { registerStorageHandlers } from './storage/storage-ipc.js'
 import { SecretProviderRegistry } from './secrets/secret-provider.js'
 import { KeePassXCProvider } from './secrets/keepassxc-provider.js'
+import { promptForSecureConsolePassword } from './secrets/secure-console-prompt.js'
+import { createKeePassXCUnlockGate } from './secrets/keepassxc-unlock-gate.js'
+
 
 // Allow isolated/portable deployments to select a dedicated user-data directory.
 // This must be applied before the single-instance lock and any persistent state access.
@@ -44,6 +47,8 @@ if (!hasSingleInstanceLock) {
   let runtimeInitialized = false
   let mcpHub: McpHubManager | undefined
   let secretProviders: SecretProviderRegistry | undefined
+  let keepassxcProvider: KeePassXCProvider | undefined
+  let ensureKeePassXCUnlocked: (() => Promise<void>) | undefined
   let mcpWorkersClient: McpWorkersClient | undefined
   let mcpWorkersManagerRuntime: McpWorkersManagerRuntime | undefined
   let mcpWorkersManagerConfig: McpWorkersManagerRuntimeConfigStore | undefined
@@ -101,7 +106,11 @@ if (!hasSingleInstanceLock) {
         try {
           const cliPath = execFileSync('where.exe', ['keepassxc-cli'], { encoding: 'utf8', windowsHide: true })
             .split(/\r?\n/).map((value) => value.trim()).find(Boolean)
-          if (cliPath) secretProviders.register(new KeePassXCProvider({ cliPath }))
+          if (cliPath) {
+            keepassxcProvider = new KeePassXCProvider({ cliPath })
+            ensureKeePassXCUnlocked = createKeePassXCUnlockGate(keepassxcProvider, promptForSecureConsolePassword)
+            secretProviders.register(keepassxcProvider)
+          }
         } catch {
           // Provider remains unavailable when KeePassXC CLI is not installed or not on PATH.
         }
@@ -125,6 +134,17 @@ if (!hasSingleInstanceLock) {
       mcpWorkersManagerRuntime = new McpWorkersManagerRuntime({
         processManager: runtime.processManager,
         client: mcpWorkersClient,
+        credentialBrokerHelperPath: app.isPackaged
+          ? path.join(process.resourcesPath, 'native', 'DevKit.CredentialBroker.exe')
+          : path.join(app.getAppPath(), 'resources', 'native', 'DevKit.CredentialBroker.exe'),
+        resolveCredential: async (request) => {
+          if (!keepassxcProvider || !ensureKeePassXCUnlocked || !mcpWorkersClient) {
+            throw new Error('KeePassXC is unavailable. Configure KeePassXC before starting Workers that need credentials.')
+          }
+          await ensureKeePassXCUnlocked()
+          return mcpWorkersClient.resolveWorkerCredential(request.reference)
+        },
+
         resolveLaunchSpec: async () => {
           if (process.platform !== 'win32') return null
 

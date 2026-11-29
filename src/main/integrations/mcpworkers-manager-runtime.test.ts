@@ -140,6 +140,57 @@ describe('McpWorkersManagerRuntime', () => {
     expect(pipe.close).toHaveBeenCalledOnce();
   });
 
+  it('injects a session-scoped credential broker and binds it to the verified Manager PID', async () => {
+    const processManager = createProcessManager();
+    const client = {
+      getHealth: vi.fn()
+        .mockResolvedValueOnce(health('unavailable'))
+        .mockResolvedValueOnce(health('unavailable'))
+        .mockResolvedValueOnce(health('reachable')),
+    };
+    const pipe = createPipe();
+    const broker = {
+      path: '\\\\\\\\.\\\\pipe\\\\devkit-mcpworkers-secrets-test',
+      capability: 'a'.repeat(64),
+      setManagerPid: vi.fn(),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    let brokerOptions: { verifyManagerProcess(pid: number): Promise<boolean> } | undefined;
+    const createCredentialBroker = vi.fn(async (options: { helperPath: string; verifyManagerProcess(pid: number): Promise<boolean> }) => {
+      brokerOptions = options;
+      return broker;
+    });
+    const runtime = new McpWorkersManagerRuntime({
+      processManager,
+      client: client as unknown as Pick<McpWorkersClient, 'getHealth'>,
+      resolveLaunchSpec: vi.fn().mockResolvedValue(launchSpec),
+      createShutdownPipe: vi.fn().mockResolvedValue(pipe),
+      resolveCredential: vi.fn().mockResolvedValue('secret-value'),
+      credentialBrokerHelperPath: 'C:\\DevKit\\resources\\native\\DevKit.CredentialBroker.exe',
+      createCredentialBroker,
+      readinessTimeoutMs: 1_000,
+      shutdownTimeoutMs: 1_000,
+      delay: async () => undefined,
+    });
+
+    await expect(runtime.startOrAttach()).resolves.toMatchObject({ state: 'managed', pid: 1234 });
+    expect(createCredentialBroker).toHaveBeenCalledOnce();
+    expect(broker.setManagerPid).toHaveBeenCalledWith(1234);
+    expect(processManager.start).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ env: expect.objectContaining({
+        DEVKIT_MCPWORKERS_SECRET_PIPE: broker.path,
+        DEVKIT_MCPWORKERS_SECRET_CAPABILITY: broker.capability,
+      }) }),
+    );
+    await expect(brokerOptions!.verifyManagerProcess(1234)).resolves.toBe(true);
+    processManager.getObservation = vi.fn()
+      .mockResolvedValueOnce(observation('present'))
+      .mockResolvedValueOnce(observation('exited'))
+    await runtime.shutdown();
+    expect(broker.close).toHaveBeenCalledOnce();
+  });
+
   it('waits for an in-flight startup before coordinating shutdown', async () => {
     let finishStart!: (value: ProcessObservation) => void;
     const startResult = new Promise<ProcessObservation>((resolve) => { finishStart = resolve; });

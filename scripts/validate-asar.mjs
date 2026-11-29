@@ -192,6 +192,12 @@ function main() {
     exitCode = 1
   } else console.log('✓ Native Windows process-control addon present in ASAR unpacked resources')
 
+  const credentialBrokerPath = path.join(path.dirname(asarPath), 'native', 'DevKit.CredentialBroker.exe')
+  if (!fs.existsSync(credentialBrokerPath) || !fs.statSync(credentialBrokerPath).isFile()) {
+    console.error(`Windows credential broker helper missing from packaged resources: ${credentialBrokerPath}`)
+    exitCode = 1
+  } else console.log('✓ Windows credential broker helper present in packaged resources')
+
   const unpackedRoot = path.join(path.dirname(asarPath), 'app.asar.unpacked')
   const requiredBootstrapRuntime = [
     'dist-electron/main/mcp/stdio-bootstrap.cjs',

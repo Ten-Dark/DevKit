@@ -228,7 +228,7 @@ MVP accepted on Windows 11 x64 and integrated into main. Remaining cross-platfor
 
 ### Stage 2 — Unified Workspace
 
-Implementation, technical acceptance and final pre-integration audit are complete on Windows 11 x64. **Integration into main remains pending explicit user authorization.**
+Implementation and technical acceptance are complete on Windows 11 x64. Stage 2 was integrated into `main` on 2026-11-28 through PR #14 (commit `40ac0b402e947e0acf25a354bef6d1de7846a520`).
 
 Verified acceptance snapshot (2026-11-28):
 - 549/549 tests across 54 files; TypeScript and ESLint clean.
@@ -243,7 +243,7 @@ Verified acceptance snapshot (2026-11-28):
 
 Known non-blocking limits include Windows 11 x64-only acceptance, unsigned local NSIS build (no signing certificate), no formal WCAG conformance audit, and broader Vault/agent/team workflows outside Stage 2.
 
-The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/STAGE_2_UNIFIED_WORKSPACE.md). Do not mark Stage 2 as integrated into main until the user explicitly authorizes and the integration is verified.
+The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/STAGE_2_UNIFIED_WORKSPACE.md). Stage 2 is integrated into `main`; the acceptance snapshot above remains scoped to Windows 11 x64.
 
 ## 11. Delivery and development policy
 
@@ -252,8 +252,9 @@ The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/S
 - Run focused tests during implementation. Run comprehensive stage audits at meaningful acceptance boundaries, not after every small task.
 - Address critical security, data-loss, contract-breaking and integration-blocking defects immediately.
 - Keep proposals distinct from accepted contracts and implementation status.
-- Use conventional commits. Stage only task-related changes; preserve unrelated user changes.
-- Do not commit, merge, push, delete or perform destructive cleanup without explicit authorization.
+- Use Conventional Commits. Stage only task-related changes; preserve unrelated user changes.
+- Agents may commit and push scoped completed work and open, update or close pull requests without additional confirmation when relevant validation passes.
+- Do not merge pull requests, force-push, delete user data or perform destructive cleanup unless explicitly authorized.
 - Do not claim a capability is implemented because it appears in a roadmap or proposal.
 
 Operational commands and environment setup: [Development Guide](guides/development.md). Release validation and publication controls: [Release Guide](guides/releasing.md).
@@ -290,3 +291,5 @@ Before adding a new document, first check whether its content belongs in an exis
 ---
 
 **Revision note — 2026-11-28:** Reorganized the canonical specification as a compact cross-domain brief. Product direction, roadmap, architecture contracts, operational procedures and stage evidence remain in their dedicated source documents. Removed duplicated roadmaps and stale execution instructions from the master brief; no product acceptance scope was changed.
+
+**Revision note — 2026-11-29:** Corrected the Stage 2 integration status and clarified autonomous implementation-agent delivery permissions. No product acceptance scope or runtime ownership contract was changed.
