@@ -4,7 +4,7 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 ## Start here
 
-- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.2.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
+- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.3.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
 - [Product Vision](PRODUCT_VISION.md) — product definition, goals, non-goals, principles and UX direction.
 - [Roadmap](ROADMAP.md) — delivery stages, priorities, status and stage-entry conditions.
 

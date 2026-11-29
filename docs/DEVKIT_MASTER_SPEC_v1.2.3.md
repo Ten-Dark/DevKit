@@ -1,13 +1,13 @@
 # DevKit — Master Product & Architecture Specification
 
-**Canonical project brief:** v1.2.2\\
-**Last structural review:** 2026-11-28\\
-**Status:** Active\\
-**Repository:** https://github.com/Ten-Dark/DevKi
+- **Canonical project brief:** v1.2.3
+- **Last structural review:** 2026-11-29
+- **Status:** Active
+- **Repository:** https://github.com/Ten-Dark/DevKit
 
 > This document is the compact entry point and cross-domain contract for the DevKit project. It defines the product identity, non-negotiable architecture boundaries, current accepted baseline and source-of-truth hierarchy. Detailed domain behavior belongs to the linked specialist documents; do not duplicate it here.
 
-## 1. How to use this documen
+## 1. How to use this document
 
 Use this document to understand DevKit as a whole and to identify the authoritative document for a specific question.
 
@@ -60,7 +60,7 @@ The product principle is:
 
 > One workspace. All development infrastructure.
 
-## 3. Product contrac
+## 3. Product contract
 
 The complete product definition is maintained in [Product Vision](PRODUCT_VISION.md). The following boundaries are architectural constraints.
 
@@ -191,7 +191,7 @@ Core rules:
 
 Detailed architecture, constraints and acceptance criteria: [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md). Sequenced work packages: [AI Agent Development Enablement plan](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md).
 
-## 8. Security, privacy and trus
+## 8. Security, privacy and trust
 
 - The renderer is unprivileged; privileged operations remain in the main process or narrowly scoped platform adapters.
 - IPC inputs, filesystem paths, process launch parameters and external URLs require validation at the privileged boundary.
@@ -228,9 +228,9 @@ MVP accepted on Windows 11 x64 and integrated into main. Remaining cross-platfor
 
 ### Stage 2 — Unified Workspace
 
-Implementation, technical acceptance and final pre-integration audit are complete on Windows 11 x64. **Integration into main remains pending explicit user authorization.**
+Implementation, technical acceptance and final pre-integration audit are complete on Windows 11 x64. **Integrated into `main` on 2026-11-28 through PR #14 (commit `40ac0b402e947e0acf25a354bef6d1de7846a520`).**
 
-Verified acceptance snapshot (2026-11-28):
+Pre-integration verified acceptance snapshot (2026-11-28):
 - 549/549 tests across 54 files; TypeScript and ESLint clean.
 - Development Electron E2E: 4/4.
 - Packaged Electron E2E: 6/6.
@@ -243,7 +243,7 @@ Verified acceptance snapshot (2026-11-28):
 
 Known non-blocking limits include Windows 11 x64-only acceptance, unsigned local NSIS build (no signing certificate), no formal WCAG conformance audit, and broader Vault/agent/team workflows outside Stage 2.
 
-The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/STAGE_2_UNIFIED_WORKSPACE.md). Do not mark Stage 2 as integrated into main until the user explicitly authorizes and the integration is verified.
+The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/STAGE_2_UNIFIED_WORKSPACE.md). Stage 2 is integrated into `main`; the acceptance snapshot above records the evidence for the accepted Windows 11 x64 baseline. Report later CI or packaging failures separately rather than retroactively conflating them with the Stage 2 acceptance evidence.
 
 ## 11. Delivery and development policy
 
@@ -252,8 +252,10 @@ The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/S
 - Run focused tests during implementation. Run comprehensive stage audits at meaningful acceptance boundaries, not after every small task.
 - Address critical security, data-loss, contract-breaking and integration-blocking defects immediately.
 - Keep proposals distinct from accepted contracts and implementation status.
-- Use conventional commits. Stage only task-related changes; preserve unrelated user changes.
-- Do not commit, merge, push, delete or perform destructive cleanup without explicit authorization.
+- Use conventional commits and stage only task-related files; preserve unrelated user changes.
+- Agents may commit, push, and open, update or close PRs for bounded tasks when consistent with the user's standing instructions.
+- Do not merge PRs, force-push, delete user data, or perform destructive cleanup without explicit authorization.
+- Do not enable, purchase, or increase paid GitHub Actions usage or spending limits. Prefer local validation and free/self-hosted CI. A billing/quota block is an infrastructure constraint, not a reason to stop independent product work.
 - Do not claim a capability is implemented because it appears in a roadmap or proposal.
 
 Operational commands and environment setup: [Development Guide](guides/development.md). Release validation and publication controls: [Release Guide](guides/releasing.md).
@@ -290,3 +292,5 @@ Before adding a new document, first check whether its content belongs in an exis
 ---
 
 **Revision note — 2026-11-28:** Reorganized the canonical specification as a compact cross-domain brief. Product direction, roadmap, architecture contracts, operational procedures and stage evidence remain in their dedicated source documents. Removed duplicated roadmaps and stale execution instructions from the master brief; no product acceptance scope was changed.
+
+**Revision note — 2026-11-29:** Corrected the Stage 2 integration status and its accepted baseline reference, aligned agent Git/CI operating constraints with the current workflow, and advanced the canonical brief to v1.2.3.
