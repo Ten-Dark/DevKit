@@ -263,12 +263,20 @@ export class McpWorkersManagerRuntime {
   }
 
   async getProcessObservation(): Promise<ProcessObservation> {
+    // Preserve persisted ownership uncertainty even when the Manager API is
+    // unavailable. Hiding this record as "absent" also hides the explicit
+    // recovery action and makes every subsequent start fail with no UI path
+    // to acknowledge a process that has already been independently stopped.
+    const processObservation = await this.processManager.getObservation(MCPWORKERS_MANAGER_SERVICE.id);
+    if (processObservation.state === 'unobservable' || processObservation.state === 'exited') {
+      return processObservation;
+    }
+
     const state = await this.refreshState();
     if (state.state === 'managed') {
-      const observation = await this.processManager.getObservation(MCPWORKERS_MANAGER_SERVICE.id);
-      return observation.state === 'present'
-        ? { ...observation, ownership: 'managed' }
-        : observation;
+      return processObservation.state === 'present'
+        ? { ...processObservation, ownership: 'managed' }
+        : processObservation;
     }
     if (state.state === 'external') {
       return {
