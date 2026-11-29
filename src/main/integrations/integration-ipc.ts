@@ -88,7 +88,10 @@ export function registerMcpWorkersHandlers(
       title: 'Select KeePassXC database',
       buttonLabel: 'Use database',
       properties: ['openFile'] as Array<'openFile'>,
-      filters: [{ name: 'KeePassXC databases', extensions: ['kdbx', 'kdb'] }],
+      filters: [
+        { name: 'KeePassXC databases', extensions: ['kdbx', 'kdb'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
     }
     const result = mainWindow
       ? await dialog.showOpenDialog(mainWindow, dialogOptions)
