@@ -223,4 +223,50 @@ describe('MCP & Integrations page', () => {
     expect(screen.getByPlaceholderText('Search servers — e.g. filesystem, github, database')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy()
   })
+
+  it('submits stdio environment credentials from an uncontrolled field and clears them after save', async () => {
+    render(<McpLibraryPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add manually' }))
+    fireEvent.change(screen.getByPlaceholderText('My MCP server'), { target: { value: 'Private MCP' } })
+    const envField = screen.getByText('Environment variables — JSON object').closest('label')
+    const envInput = envField?.querySelector('textarea')
+    expect(envInput).toBeTruthy()
+    fireEvent.change(envInput!, { target: { value: '{"API_TOKEN":"secret-value"}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save connection' }))
+
+    await waitFor(() => expect(api.mcp.addConnection).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Private MCP',
+      transport: expect.objectContaining({
+        type: 'stdio',
+        env: { API_TOKEN: 'secret-value' },
+      }),
+    })))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add manually' }))
+    const reopenedEnvField = screen.getByText('Environment variables — JSON object').closest('label')
+    expect(reopenedEnvField?.querySelector('textarea')?.value).toBe('{}')
+  })
+
+  it('submits HTTP authorization headers from an uncontrolled field', async () => {
+    render(<McpLibraryPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add manually' }))
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'streamable-http' } })
+    fireEvent.change(screen.getByPlaceholderText('My MCP server'), { target: { value: 'Remote MCP' } })
+    fireEvent.change(screen.getByPlaceholderText('https://provider.example/mcp'), { target: { value: 'https://provider.example/mcp' } })
+    const headersField = screen.getByText('HTTP headers — JSON object').closest('label')
+    const headersInput = headersField?.querySelector('textarea')
+    expect(headersInput).toBeTruthy()
+    fireEvent.change(headersInput!, { target: { value: '{"Authorization":"Bearer secret-value"}' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save connection' }))
+
+    await waitFor(() => expect(api.mcp.addConnection).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Remote MCP',
+      transport: expect.objectContaining({
+        type: 'streamable-http',
+        headers: { Authorization: 'Bearer secret-value' },
+      }),
+    })))
+  })
 })

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   AlertCircle, ArrowDownToLine, Blocks, Check,
   ChevronDown, ChevronRight, CircleAlert, CircleCheck, CirclePause, CirclePlay,
@@ -27,9 +27,7 @@ interface ManualFormState {
   command: string
   args: string
   cwd: string
-  envJson: string
   url: string
-  headersJson: string
 }
 
 const EMPTY_FORM: ManualFormState = {
@@ -38,10 +36,9 @@ const EMPTY_FORM: ManualFormState = {
   command: 'node.exe',
   args: '',
   cwd: '',
-  envJson: '{}',
   url: '',
-  headersJson: '{}',
 }
+
 
 function parseJsonObject(value: string, label: string): Record<string, string> {
   let parsed: unknown
@@ -190,6 +187,9 @@ export default function McpLibraryPage() {
   const [manualOpen, setManualOpen] = useState(false)
   const [revealManualSecrets, setRevealManualSecrets] = useState(false)
   const [manualForm, setManualForm] = useState<ManualFormState>(EMPTY_FORM)
+  // Keep raw credential JSON out of React state; only read it from the form when submitting.
+  const envInputRef = useRef<HTMLTextAreaElement>(null)
+  const headersInputRef = useRef<HTMLTextAreaElement>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -332,7 +332,7 @@ export default function McpLibraryPage() {
               command: manualForm.command.trim(),
               args: manualForm.args.split(/\r?\n/).map((item) => item.trim()).filter(Boolean),
               cwd: manualForm.cwd.trim() || projectsRoot,
-              env: parseJsonObject(manualForm.envJson, 'Environment'),
+              env: parseJsonObject(envInputRef.current?.value ?? '{}', 'Environment'),
             },
           }
         : {
@@ -340,9 +340,11 @@ export default function McpLibraryPage() {
             transport: {
               type: 'streamable-http',
               url: manualForm.url.trim(),
-              headers: parseJsonObject(manualForm.headersJson, 'HTTP headers'),
+              headers: parseJsonObject(headersInputRef.current?.value ?? '{}', 'HTTP headers'),
             },
           }
+      if (envInputRef.current) envInputRef.current.value = ''
+      if (headersInputRef.current) headersInputRef.current.value = ''
       await window.api.mcp.addConnection(input)
       setManualForm(EMPTY_FORM)
       setManualOpen(false)
@@ -355,6 +357,15 @@ export default function McpLibraryPage() {
       setBusyId(null)
     }
   }
+
+  const closeManualForm = () => {
+    if (envInputRef.current) envInputRef.current.value = ''
+    if (headersInputRef.current) headersInputRef.current.value = ''
+    setManualForm(EMPTY_FORM)
+    setRevealManualSecrets(false)
+    setManualOpen(false)
+  }
+
 
   const connect = async (connection: McpConnectionSummary) => {
     setBusyId(connection.id)
@@ -515,8 +526,8 @@ export default function McpLibraryPage() {
           <Blocks size={15} /> My MCPs <span>{connections.length}</span>
         </button>
         <div className="mcp-tabs-spacer" />
-        <Button variant="secondary" onClick={() => setManualOpen((open) => !open)}>
-          <Plus size={14} /> Add manually
+        <Button variant="secondary" onClick={() => manualOpen ? closeManualForm() : setManualOpen(true)}>
+          <Plus size={14} /> {manualOpen ? 'Close form' : 'Add manually'}
         </Button>
       </div>
 
@@ -562,7 +573,7 @@ export default function McpLibraryPage() {
                 </label>
                 <label className="service-form-field">
                   <div className="mcp-secret-heading"><span className="service-form-label">Environment variables — JSON object</span><button type="button" className="mcp-secret-toggle" onClick={() => setRevealManualSecrets((value) => !value)}>{revealManualSecrets ? "Hide values" : "Reveal values"}</button></div>
-                  <textarea className={revealManualSecrets ? "service-textarea mcp-secret-input mcp-secret-revealed" : "service-textarea mcp-secret-input"} rows={3} value={manualForm.envJson} onChange={(event) => setManualForm((current) => ({ ...current, envJson: event.target.value }))} spellCheck={false} />
+                  <textarea ref={envInputRef} className={revealManualSecrets ? "service-textarea mcp-secret-input mcp-secret-revealed" : "service-textarea mcp-secret-input"} rows={3} defaultValue="{}" spellCheck={false} autoComplete="off" />
                   <span className="service-form-hint">Values are encrypted with Windows secure storage. They are never sent back to the renderer.</span>
                 </label>
               </>
@@ -574,13 +585,13 @@ export default function McpLibraryPage() {
                 </label>
                 <label className="service-form-field">
                   <div className="mcp-secret-heading"><span className="service-form-label">HTTP headers — JSON object</span><button type="button" className="mcp-secret-toggle" onClick={() => setRevealManualSecrets((value) => !value)}>{revealManualSecrets ? "Hide values" : "Reveal values"}</button></div>
-                  <textarea className={revealManualSecrets ? "service-textarea mcp-secret-input mcp-secret-revealed" : "service-textarea mcp-secret-input"} rows={3} value={manualForm.headersJson} onChange={(event) => setManualForm((current) => ({ ...current, headersJson: event.target.value }))} spellCheck={false} />
+                  <textarea ref={headersInputRef} className={revealManualSecrets ? "service-textarea mcp-secret-input mcp-secret-revealed" : "service-textarea mcp-secret-input"} rows={3} defaultValue="{}" spellCheck={false} autoComplete="off" />
                   <span className="service-form-hint">Authorization headers are encrypted with Windows secure storage. Public endpoints must use HTTPS; HTTP is allowed only on loopback.</span>
                 </label>
               </>
             )}
             <div className="service-form-actions">
-              <Button type="button" variant="secondary" onClick={() => setManualOpen(false)}>Cancel</Button>
+              <Button type="button" variant="secondary" onClick={closeManualForm}>Cancel</Button>
               <Button type="submit" disabled={busyId !== null}><Plus size={13} /> Save connection</Button>
             </div>
           </form>

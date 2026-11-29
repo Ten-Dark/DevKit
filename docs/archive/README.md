@@ -2,7 +2,7 @@
 
 This directory contains superseded specifications and completed one-off records retained for historical traceability. Archive content is not current product or implementation guidance.
 
-The active canonical project brief is [DEVKIT_MASTER_SPEC_v1.2.2.md](../DEVKIT_MASTER_SPEC_v1.2.2.md). The maintained documentation map is [docs/README.md](../README.md).
+The active canonical project brief is [DEVKIT_MASTER_SPEC_v1.2.3.md](../DEVKIT_MASTER_SPEC_v1.2.3.md). The maintained documentation map is [docs/README.md](../README.md).
 
 Archived material includes:
 - Superseded Master Specification and project-concept snapshots.

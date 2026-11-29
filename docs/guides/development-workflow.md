@@ -126,6 +126,15 @@ A focused peer review is sufficient for ordinary low-risk changes. An auditor is
 - Report what works, what was validated, known limitations, and any deferred P0/P1 issues.
 - Do not claim a task is integrated until the changes are actually merged into the intended branch.
 
+### Agent autonomy, Git and CI constraints
+
+- Work autonomously within the approved task scope. Do not pause for confirmation when a decision is safe, reversible and consistent with the accepted specification.
+- Agents may create commits, push task branches, and open, update or close PRs as part of scoped work. Use Conventional Commits and stage explicit task files only.
+- Preserve all pre-existing staged, unstaged and untracked changes. Do not reset, clean, overwrite or stage unrelated work.
+- Do not merge PRs, force-push, delete user data or perform destructive cleanup without explicit authorization.
+- Never enable, purchase or increase paid GitHub Actions usage or spending limits. Prefer local validation and free/self-hosted CI. Treat billing or quota blocks as infrastructure constraints: do not repeatedly retry blocked jobs or stop independent implementation work.
+- If a PR cannot be validated because the only available runner requires paid usage, preserve the branch and commits; close the PR when appropriate and report the remaining validation gap.
+
 ## Stage lifecycle
 
 `Planned → Architecture & Acceptance → Implementation → Integration → Comprehensive Audit → Corrections & Validation → Release & Documentation`
