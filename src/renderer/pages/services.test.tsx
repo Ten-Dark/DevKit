@@ -13,7 +13,7 @@ const service = {
   platforms: ['win32'],
   dependencies: [],
   config: {
-    executablePath: 'C:\\Tools\\node.exe',
+    executablePath: 'C:\\Tools\r\node.exe',
     workingDirectory: 'C:\\Projects\\api',
     args: ['server.js'],
   },
@@ -77,10 +77,14 @@ beforeEach(() => {
   }
   mcpWorkersApi = {
     getConnectionStatus: vi.fn().mockResolvedValue({ state: 'disconnected', baseUrl: 'http://127.0.0.1:43127', detail: 'No MCPWorkers client credential is configured.' }),
+    getCredentialClientStatus: vi.fn().mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with the dedicated credential client.' }),
     getSnapshot: vi.fn().mockResolvedValue({ definitions: [], instances: [] }),
     connect: vi.fn().mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', clientId: 'devkit', detail: 'Authenticated with MCPWorkers API v1.' }),
     unlock: vi.fn().mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', clientId: 'devkit', detail: 'Authenticated with MCPWorkers API v1.' }),
     disconnect: vi.fn().mockResolvedValue(true),
+    connectCredentialClient: vi.fn().mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with the dedicated credential client.' }),
+    unlockCredentialClient: vi.fn().mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with the dedicated credential client.' }),
+    disconnectCredentialClient: vi.fn().mockResolvedValue(true),
     checkHealth: vi.fn().mockResolvedValue({ state: 'healthy' }),
     lifecycle: vi.fn().mockResolvedValue({}),
     getInstanceCredentials: vi.fn().mockResolvedValue({ instanceId: '00000000-0000-4000-8000-000000000001', revision: 4, credentials: {}, targets: [] }),
@@ -314,11 +318,61 @@ describe('Services page', () => {
     render(<ServicesPage />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Configure upstream credentials' }))
+    await screen.findByText(/MCPWORKERS_DATA_ROOT/)
+    fireEvent.click(screen.getByText('Provision the scoped client if it has not been created yet'))
     const command = await screen.findByText(/MCPWORKERS_DATA_ROOT/)
     expect(command.textContent).toContain("Sondr''s Store")
     expect(command.textContent).toContain('finally')
+    expect(command.textContent).toContain('--secret-ref "Dev Secrets/MCPWorkers/DevKit Credential Setup"')
+    expect(command.textContent).toContain('--scopes workers.read,workers.credentials')
     fireEvent.click(screen.getByRole('button', { name: 'Copy command' }))
     await waitFor(() => expect(window.api.copyToClipboard).toHaveBeenCalledWith(command.textContent))
+    expect(mcpWorkersApi.connect).not.toHaveBeenCalled()
+  })
+
+  it('connects the scoped credential client separately without replacing the DevKit client', async () => {
+    const instance = {
+      instanceId: '00000000-0000-4000-8000-000000000001',
+      definitionId: 'localmcp',
+      installedVersion: '1.0.0',
+      enabled: true,
+      runtimeState: 'stopped',
+      healthState: 'unknown',
+      role: 'none',
+      priority: 0,
+      verifiedCapabilities: [],
+    }
+    mcpWorkersApi.getConnectionStatus.mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with MCPWorkers API v1.' })
+    mcpWorkersApi.getCredentialClientStatus.mockResolvedValue({ state: 'disconnected', baseUrl: 'http://127.0.0.1:43127', detail: 'No dedicated credential client is configured.' })
+    mcpWorkersApi.getSnapshot.mockResolvedValue({
+      definitions: [{ id: 'localmcp', name: 'LocalMCP', definitionVersion: '1.0.0', capabilities: [], platforms: ['win32-x64'] }],
+      instances: [instance],
+    })
+    mcpWorkersApi.listKeePassEntries.mockResolvedValue([
+      { path: 'Dev Secrets/MCPWorkers/DevKit', title: 'DevKit', groupPath: 'Dev Secrets/MCPWorkers' },
+      { path: 'Dev Secrets/MCPWorkers/DevKit Credential Setup', title: 'DevKit Credential Setup', groupPath: 'Dev Secrets/MCPWorkers' },
+    ])
+    render(<ServicesPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Browse KeePassXC entries' }))
+    await waitFor(() => expect(mcpWorkersApi.listKeePassEntries).toHaveBeenCalled())
+    fireEvent.click(await screen.findByRole('button', { name: 'Configure upstream credentials' }))
+    await screen.findByText('Dedicated credential client')
+    await screen.findByRole('option', { name: 'Dev Secrets/MCPWorkers / DevKit Credential Setup' })
+    const credentialEntrySelect = screen.getByRole('combobox')
+    fireEvent.change(credentialEntrySelect, { target: { value: 'Dev Secrets/MCPWorkers/DevKit Credential Setup' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Connect dedicated credential client' }))
+
+    await waitFor(() => expect(mcpWorkersApi.connectCredentialClient).toHaveBeenCalledWith({
+      providerId: 'keepassxc',
+      reference: {
+        databasePath: 'C:\\KeePass\\vault.kdbx',
+        entryPath: 'Dev Secrets/MCPWorkers/DevKit Credential Setup',
+        attribute: 'Password',
+      },
+    }))
+    expect(mcpWorkersApi.connect).not.toHaveBeenCalled()
+    expect(mcpWorkersApi.getInstanceCredentials).toHaveBeenCalledWith(instance.instanceId)
   })
 
   it('shows health-check API errors inside the affected Worker card', async () => {
@@ -374,7 +428,7 @@ describe('Services page', () => {
     expect(screen.getByText(/forcefully terminates the managed process and every process contained in its Job Object/)).toBeTruthy()
 
     fireEvent.change(screen.getByPlaceholderText('Local API'), { target: { value: 'Local API' } })
-    fireEvent.change(screen.getByPlaceholderText('C:\\Program Files\\...'), { target: { value: 'C:\\Tools\\node.exe' } })
+    fireEvent.change(screen.getByPlaceholderText('C:\\Program Files\\...'), { target: { value: 'C:\\Tools\r\node.exe' } })
     fireEvent.change(screen.getByPlaceholderText('C:\\Projects\\service'), { target: { value: 'C:\\Projects\\api' } })
     fireEvent.change(screen.getAllByRole('textbox').find((element) => element.tagName === 'TEXTAREA')!, { target: { value: 'server.js\n--port\n4317' } })
     fireEvent.change(screen.getByPlaceholderText('http://127.0.0.1:4317/health'), { target: { value: 'http://127.0.0.1:4317/health' } })
@@ -389,7 +443,7 @@ describe('Services page', () => {
       adapterId: 'process.local',
       owner: { kind: 'managed', resourceId: 'local-api' },
       config: {
-        executablePath: 'C:\\Tools\\node.exe',
+        executablePath: 'C:\\Tools\r\node.exe',
         workingDirectory: 'C:\\Projects\\api',
         args: ['server.js', '--port', '4317'],
       },
