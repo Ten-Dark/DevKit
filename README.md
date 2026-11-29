@@ -42,7 +42,7 @@ For ordinary users, download and run the published Dev Toolbox Setup .exe. The i
 
 ## Developer setup (Windows 10/11 x64)
 
-The repository includes a portable, project-local development environment. You do not need to install Node.js globally or modify the system PATH.
+The repository includes a portable, project-local Node.js development environment. You do not need to install Node.js globally or modify the system PATH. Development builds and tests additionally require the .NET 10 SDK to compile and exercise the Windows credential broker; the published DevKit installer bundles the self-contained helper, so end users do not need .NET installed.
 
 1. Clone or download this repository.
 2. Double-click Setup DevKit.bat once. It downloads the pinned Node.js 22.23.5 Windows archive from nodejs.org, verifies its SHA-256 against the official checksum manifest, extracts it into .tools/, runs npm ci from the lockfile, and installs the Electron runtime required for development launch.
@@ -68,10 +68,10 @@ After setup, the same commands can be run from a terminal:
 
 | Command | Purpose |
 | --- | --- |
-| npm run dev | Start Vite and Electron in development mode |
+| npm run dev | Build the Windows credential helper, then start Vite and Electron |
 | npm run check | Run lint, TypeScript no-emit checking and Vitest |
 | npm test | Run the unit and component test suite |
-| npm run build | Compile the main/preload TypeScript and build the renderer |
+| npm run build | Build the Windows credential helper, compile main/preload TypeScript and build the renderer |
 | npm run package | Build, create the Windows distributable, generate updater metadata and validate the package |
 | npm run release:check | Run the full local release verification chain |
 

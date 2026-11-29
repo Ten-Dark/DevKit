@@ -103,7 +103,9 @@ function validateStateDocument(value: unknown): value is ProcessStateDocument {
   })
 }
 
-function safeEnvironment(overrides: Record<string, string> = {}): Record<string, string> {
+const MCPWORKERS_MANAGER_BROKER_ENV = new Set(['DEVKIT_MCPWORKERS_SECRET_PIPE', 'DEVKIT_MCPWORKERS_SECRET_CAPABILITY'])
+
+function safeEnvironment(overrides: Record<string, string> = {}, serviceId = ''): Record<string, string> {
   const environment: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) {
     if (SAFE_INHERITED_ENV.has(key.toUpperCase()) && value !== undefined) environment[key] = value
@@ -113,7 +115,8 @@ function safeEnvironment(overrides: Record<string, string> = {}): Record<string,
     if (!/^[A-Z_][A-Z0-9_]{0,63}$/.test(key)) {
       throw new Error(`Invalid environment variable name: ${key}`)
     }
-    if (/(secret|token|password|credential|api[-_]?key|private[-_]?key)/i.test(key)) {
+    const isManagerBrokerVariable = serviceId === 'mcpworkers-manager' && MCPWORKERS_MANAGER_BROKER_ENV.has(key)
+    if (/(secret|token|password|credential|api[-_]?key|private[-_]?key)/i.test(key) && !isManagerBrokerVariable) {
       throw new Error(`Secret environment variable '${key}' is not allowed before Vault integration.`)
     }
     if (typeof value !== 'string' || value.length > 4_096 || value.includes('\0')) {
@@ -211,7 +214,7 @@ export class ProcessManager {
     }
   }
 
-  private async resolveLaunchSpec(spec: ProcessLaunchSpec): Promise<ProcessLaunchSpec> {
+  private async resolveLaunchSpec(spec: ProcessLaunchSpec, serviceId: string): Promise<ProcessLaunchSpec> {
     if (!path.isAbsolute(spec.executablePath)) throw new Error('Executable path must be absolute.')
     if (!path.isAbsolute(spec.workingDirectory)) throw new Error('Working directory must be absolute.')
     if (!Array.isArray(spec.args) || spec.args.length > 128) throw new Error('Arguments must be an array of at most 128 items.')
@@ -236,7 +239,7 @@ export class ProcessManager {
       executablePath,
       args: [...spec.args],
       workingDirectory,
-      env: safeEnvironment(spec.env),
+      env: safeEnvironment(spec.env, serviceId),
     }
   }
 
@@ -257,7 +260,7 @@ export class ProcessManager {
       const current = this.children.get(service.id)
       if (current && !current.exited) throw new Error(`Service '${service.id}' is already running.`)
 
-      const resolved = await this.resolveLaunchSpec(spec)
+      const resolved = await this.resolveLaunchSpec(spec, service.id)
       const ownerToken = randomUUID()
       const child = this.processControlProvider.spawn(resolved.executablePath, resolved.args, {
         cwd: resolved.workingDirectory,

@@ -7,6 +7,7 @@ const MAX_SECRET_OUTPUT = 16 * 1024
 const MAX_ENTRY_LIST_OUTPUT = 256 * 1024
 const MAX_LISTED_ENTRIES = 5_000
 const CACHED_UNLOCK_TTL_MS = 120_000
+const CACHED_UNLOCK_MAX_USES = 32
 const UNLOCK_TIMEOUT_MS = 60_000
 const activeUnlockProcesses = new Set<ChildProcess>()
 
@@ -263,28 +264,46 @@ export class KeePassXCProvider implements SecretProvider {
   private readonly keyFilePath?: string
   private readonly resolveWithPassword: NonNullable<KeePassXCProviderOptions['resolveWithPassword']>
   private readonly listEntriesWithPassword: NonNullable<KeePassXCProviderOptions['listEntriesWithPassword']>
-  private cachedUnlock: { password: Buffer; expiresAt: number } | null = null
+  private cachedUnlock: { password: Buffer; expiresAt: number; usesRemaining: number } | null = null
+  private unlockSessionTimer?: NodeJS.Timeout
 
   private cacheUnlockPassword(password: string): void {
     this.clearCachedUnlock()
     this.cachedUnlock = {
       password: Buffer.from(password, 'utf8'),
       expiresAt: Date.now() + CACHED_UNLOCK_TTL_MS,
+      usesRemaining: CACHED_UNLOCK_MAX_USES,
     }
+    this.unlockSessionTimer = setTimeout(() => this.clearCachedUnlock(), CACHED_UNLOCK_TTL_MS)
+    this.unlockSessionTimer.unref?.()
+  }
+
+  hasActiveUnlockSession(): boolean {
+    if (!this.cachedUnlock) return false
+    if (this.cachedUnlock.expiresAt <= Date.now() || this.cachedUnlock.usesRemaining <= 0) {
+      this.clearCachedUnlock()
+      return false
+    }
+    return true
+  }
+
+  unlockSession(password: string): void {
+    if (typeof password !== 'string' || !password || password.length > 4_096
+      || /[\r\n\0]/u.test(password)) throw new Error('KeePassXC master password is invalid.')
+    this.cacheUnlockPassword(password)
   }
 
   private takeCachedUnlockPassword(): string | null {
-    if (!this.cachedUnlock) return null
-    if (this.cachedUnlock.expiresAt <= Date.now()) {
-      this.clearCachedUnlock()
-      return null
-    }
+    if (!this.hasActiveUnlockSession() || !this.cachedUnlock) return null
     const password = this.cachedUnlock.password.toString('utf8')
-    this.clearCachedUnlock()
+    this.cachedUnlock.usesRemaining -= 1
+    if (this.cachedUnlock.usesRemaining <= 0) this.clearCachedUnlock()
     return password
   }
 
   private clearCachedUnlock(): void {
+    if (this.unlockSessionTimer) clearTimeout(this.unlockSessionTimer)
+    this.unlockSessionTimer = undefined
     this.cachedUnlock?.password.fill(0)
     this.cachedUnlock = null
   }
@@ -351,20 +370,24 @@ export class KeePassXCProvider implements SecretProvider {
   }
 
   async resolveSecret(reference: Record<string, unknown>, unlockPassword?: string): Promise<string> {
-    const cachedUnlockPassword = unlockPassword === undefined ? this.takeCachedUnlockPassword() : null
-    if (unlockPassword !== undefined) this.clearCachedUnlock()
-    unlockPassword = unlockPassword ?? cachedUnlockPassword ?? undefined
     const parsed = parseReference(reference)
-    if (typeof unlockPassword !== 'string' || unlockPassword.length === 0) {
+    if (unlockPassword !== undefined) this.unlockSession(unlockPassword)
+    const sessionPassword = this.takeCachedUnlockPassword()
+    if (!sessionPassword) {
       throw new Error('A KeePassXC database master password is required to unlock this entry. Select the database again to unlock it.')
     }
-    return this.resolveWithPassword({
-      cliPath: this.cliPath,
-      databasePath: parsed.databasePath,
-      entryPath: parsed.entryPath,
-      attribute: parsed.attribute,
-      unlockPassword,
-      ...(this.keyFilePath ? { keyFilePath: this.keyFilePath } : {}),
-    })
+    try {
+      return await this.resolveWithPassword({
+        cliPath: this.cliPath,
+        databasePath: parsed.databasePath,
+        entryPath: parsed.entryPath,
+        attribute: parsed.attribute,
+        unlockPassword: sessionPassword,
+        ...(this.keyFilePath ? { keyFilePath: this.keyFilePath } : {}),
+      })
+    } catch (error) {
+      this.clearCachedUnlock()
+      throw error
+    }
   }
 }

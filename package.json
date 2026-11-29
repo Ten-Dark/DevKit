@@ -6,9 +6,11 @@
   "main": "dist-electron/main/main.js",
   "scripts": {
     "preinstall": "node scripts/check-node-version.cjs",
-    "dev": "node scripts/start-dev.mjs",
+    "pretest": "npm run build:credential-broker",
+    "build:credential-broker": "dotnet publish native/windows-credential-broker/DevKit.CredentialBroker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o resources/native",
+    "dev": "npm run build:credential-broker && node scripts/start-dev.mjs",
     "dev:renderer": "vite",
-    "build": "tsc && node scripts/build-stdio-bootstrap.cjs && tsc --target ES2022 --module commonjs --moduleResolution node --outDir dist-electron/preload-cjs --skipLibCheck --esModuleInterop --types node,electron src/preload/preload.ts && node scripts/rename-preload.mjs && node scripts/build-windows-native.cjs && vite build && node scripts/build-mcpworkers-sidecar.cjs",
+    "build": "npm run build:credential-broker && tsc && node scripts/build-stdio-bootstrap.cjs && tsc --target ES2022 --module commonjs --moduleResolution node --outDir dist-electron/preload-cjs --skipLibCheck --esModuleInterop --types node,electron src/preload/preload.ts && node scripts/rename-preload.mjs && node scripts/build-windows-native.cjs && vite build && node scripts/build-mcpworkers-sidecar.cjs",
     "test": "vitest run --maxWorkers=1 --no-file-parallelism --testTimeout=60000",
     "test:e2e:dev": "playwright test tests/e2e/dev.spec.ts tests/e2e/storage-status.spec.ts",
     "test:e2e:packaged": "playwright test tests/e2e/packaged.spec.ts",
@@ -137,6 +139,10 @@
       {
         "from": "dist-electron/mcpworkers-manager",
         "to": "mcpworkers-manager"
+      },
+      {
+        "from": "resources/native/DevKit.CredentialBroker.exe",
+        "to": "native/DevKit.CredentialBroker.exe"
       }
     ]
   },

@@ -16,3 +16,6 @@ playwright/.cache/
 # Project-local portable toolchain
 .tools/
 native/**/build/
+native/windows-credential-broker/bin/
+native/windows-credential-broker/obj/
+resources/native/

@@ -20,6 +20,26 @@ export interface McpWorkersCredentialRequirement {
   requirement: 'optional' | 'configuration-dependent'
 }
 
+export interface McpWorkersCredentialTarget {
+  target: string
+  server: string
+  variable: string
+  label: string
+  enabled: boolean
+}
+
+export interface McpWorkersCredentialAssignment {
+  provider: string
+  reference: string
+}
+
+export interface McpWorkersInstanceCredentials {
+  instanceId: string
+  revision: number
+  credentials: Record<string, string>
+  targets: McpWorkersCredentialTarget[]
+}
+
 export interface McpWorkersDefinition {
   id: string
   name: string
@@ -361,6 +381,9 @@ export class McpWorkersClient {
       || /[\r\n\0]/.test(unlockPassword)) {
       throw new Error('KeePassXC master password is required.')
     }
+    if (this.secretReference && path.resolve(databasePath).toLowerCase() !== path.resolve(this.secretReference.reference.databasePath as string).toLowerCase()) {
+      throw new Error('Use the same KeePassXC database as the DevKit connection for Worker credentials.')
+    }
     return this.secretProviders.listEntries({
       providerId: 'keepassxc',
       reference: { databasePath: path.resolve(databasePath) },
@@ -410,6 +433,21 @@ export class McpWorkersClient {
       throw error
     }
     return { state: 'connected', baseUrl: this.baseUrl, detail: 'Authenticated with MCPWorkers API v1.' }
+  }
+
+  async resolveWorkerCredential(entryPath: string): Promise<string> {
+    await this.initialize()
+    if (!this.secretReference) throw new Error('Connect DevKit to MCPWorkers before resolving Worker credentials.')
+    if (typeof entryPath !== 'string' || !entryPath.trim() || entryPath.length > 2_048
+      || /[\r\n\0]/u.test(entryPath)) throw new Error('KeePassXC entry reference is invalid.')
+    return this.secretProviders.resolve({
+      providerId: 'keepassxc',
+      reference: {
+        databasePath: this.secretReference.reference.databasePath,
+        entryPath: entryPath.trim(),
+        attribute: 'Password',
+      },
+    })
   }
 
   dispose(): void {
@@ -482,6 +520,51 @@ export class McpWorkersClient {
       method: 'POST',
       body: JSON.stringify({}),
     }, 15_000)
+  }
+
+  async getInstanceCredentials(instanceId: string): Promise<McpWorkersInstanceCredentials> {
+    if (!/^[0-9a-f-]{36}$/i.test(instanceId)) throw new Error('MCPWorkers Instance ID is invalid.')
+    const result = await this.request<unknown>('/v1/instances/' + encodeURIComponent(instanceId) + '/credentials')
+    if (!isRecord(result) || result.instanceId !== instanceId || !Number.isSafeInteger(result.revision)
+      || !isRecord(result.credentials) || !Array.isArray(result.targets) || result.targets.length > 500) {
+      throw new Error('MCPWorkers returned invalid Worker credential assignments.')
+    }
+    const credentials: Record<string, string> = {}
+    for (const [target, assignment] of Object.entries(result.credentials)) {
+      if (!isRecord(assignment) || typeof assignment.provider !== 'string'
+        || typeof assignment.reference !== 'string' || assignment.reference.length > 512) {
+        throw new Error('MCPWorkers returned an invalid Worker credential reference.')
+      }
+      credentials[target] = assignment.reference
+    }
+    const targets = result.targets.map((target) => {
+      if (!isRecord(target) || typeof target.target !== 'string' || typeof target.server !== 'string'
+        || typeof target.variable !== 'string' || typeof target.label !== 'string' || typeof target.enabled !== 'boolean') {
+        throw new Error('MCPWorkers returned invalid credential target metadata.')
+      }
+      return { target: target.target, server: target.server, variable: target.variable, label: target.label, enabled: target.enabled }
+    })
+    return { instanceId, revision: result.revision as number, credentials, targets }
+  }
+
+  async assignInstanceCredentials(instanceId: string, expectedRevision: number, references: Record<string, string>): Promise<McpWorkersInstanceCredentials> {
+    if (!/^[0-9a-f-]{36}$/i.test(instanceId)) throw new Error('MCPWorkers Instance ID is invalid.')
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || !isRecord(references)) {
+      throw new Error('Worker credential assignment revision or mapping is invalid.')
+    }
+    const credentials: Record<string, { provider: string; reference: string }> = {}
+    for (const [target, reference] of Object.entries(references)) {
+      if (!target || target.length > 512 || typeof reference !== 'string' || !reference.trim()
+        || reference.length > 512 || /[\r\n\0]/u.test(reference)) {
+        throw new Error('A Worker credential target or KeePassXC entry reference is invalid.')
+      }
+      credentials[target] = { provider: 'devkit-broker', reference: reference.trim() }
+    }
+    await this.request('/v1/instances/' + encodeURIComponent(instanceId) + '/credentials', {
+      method: 'PUT',
+      body: JSON.stringify({ expectedRevision, credentials }),
+    }, 30_000)
+    return this.getInstanceCredentials(instanceId)
   }
 
   async lifecycle(instanceId: string, action: 'start' | 'stop' | 'restart'): Promise<unknown> {

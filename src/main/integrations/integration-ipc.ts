@@ -135,6 +135,18 @@ export function registerMcpWorkersHandlers(
   })
   registerTrustedRuntimeIpcHandler('mcpworkers:disconnect', async () => client.disconnect())
   registerTrustedRuntimeIpcHandler('mcpworkers:getSnapshot', async () => client.getSnapshot())
+  registerTrustedRuntimeIpcHandler('mcpworkers:getInstanceCredentials', async (_event, instanceId: unknown) => {
+    if (typeof instanceId !== 'string') throw new Error('MCPWorkers Instance ID is required.')
+    return client.getInstanceCredentials(instanceId)
+  })
+  registerTrustedRuntimeIpcHandler('mcpworkers:assignInstanceCredentials', async (_event, instanceId: unknown, revision: unknown, references: unknown) => {
+    if (typeof instanceId !== 'string' || typeof revision !== 'number' || !references
+      || typeof references !== 'object' || Array.isArray(references)
+      || !Object.values(references).every((value) => typeof value === 'string')) {
+      throw new Error('A valid Worker Instance, revision and KeePassXC reference map are required.')
+    }
+    return client.assignInstanceCredentials(instanceId, revision, references as Record<string, string>)
+  })
   registerTrustedRuntimeIpcHandler('mcpworkers:checkHealth', async (_event, instanceId: unknown) => {
     if (typeof instanceId !== 'string') throw new Error('MCPWorkers Instance ID is required.')
     return client.checkInstanceHealth(instanceId)

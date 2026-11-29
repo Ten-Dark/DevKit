@@ -83,6 +83,8 @@ beforeEach(() => {
     disconnect: vi.fn().mockResolvedValue(true),
     checkHealth: vi.fn().mockResolvedValue({ state: 'healthy' }),
     lifecycle: vi.fn().mockResolvedValue({}),
+    getInstanceCredentials: vi.fn().mockResolvedValue({ instanceId: '00000000-0000-4000-8000-000000000001', revision: 4, credentials: {}, targets: [] }),
+    assignInstanceCredentials: vi.fn().mockResolvedValue({ instanceId: '00000000-0000-4000-8000-000000000001', revision: 5, credentials: {}, targets: [] }),
     selectKeePassDatabase: vi.fn().mockResolvedValue('C:\\KeePass\\vault.kdbx'),
     listKeePassEntries: vi.fn().mockResolvedValue([{ path: 'Dev Secrets/MCPWorkers/DevKit', title: 'DevKit', groupPath: 'Dev Secrets/MCPWorkers' }]),
     getHealth: vi.fn().mockResolvedValue({
@@ -105,7 +107,7 @@ beforeEach(() => {
   }
   Object.defineProperty(window, 'api', {
     configurable: true,
-    value: { runtime: runtimeApi, mcpWorkers: mcpWorkersApi },
+    value: { runtime: runtimeApi, mcpWorkers: mcpWorkersApi, copyToClipboard: vi.fn().mockResolvedValue(true) },
 
   })
   Object.defineProperty(window, 'confirm', { configurable: true, writable: true, value: vi.fn(() => true) })
@@ -200,6 +202,7 @@ describe('Services page', () => {
     expect(screen.getByLabelText('Health check details for LocalMCP').textContent).toContain('42 ms')
   })
 
+
   it('shows Worker credential requirements with user-facing labels', async () => {
     const instance = {
       instanceId: '00000000-0000-4000-8000-000000000001',
@@ -234,6 +237,88 @@ describe('Services page', () => {
 
     expect(await screen.findByText(/Credential requirements/)).toBeTruthy()
     expect(screen.getByText('Upstream MCP server credentials')).toBeTruthy()
+  })
+
+  it('assigns KeePassXC entries to named LocalMCP upstream targets and saves only references', async () => {
+    const instance = {
+      instanceId: '00000000-0000-4000-8000-000000000001',
+      definitionId: 'localmcp',
+      installedVersion: '1.0.0',
+      enabled: true,
+      runtimeState: 'stopped',
+      healthState: 'unknown',
+      role: 'none',
+      priority: 0,
+      verifiedCapabilities: [],
+    }
+    mcpWorkersApi.getConnectionStatus.mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with MCPWorkers API v1.' })
+    mcpWorkersApi.listKeePassEntries.mockResolvedValue([{ path: 'Dev Secrets/GitHub Token', title: 'GitHub Token', groupPath: 'Dev Secrets' }])
+    mcpWorkersApi.getSnapshot.mockResolvedValue({
+      definitions: [{ id: 'localmcp', name: 'LocalMCP', definitionVersion: '1.0.0', capabilities: [], platforms: ['win32-x64'] }],
+      instances: [instance],
+    })
+    mcpWorkersApi.getManagerRuntimeStatus.mockResolvedValue({
+      dataRoot: 'C:\\MCPWorkers\\.mcpworkers',
+      runtime: { state: 'managed', ownership: 'devkit', pid: 1234, detail: 'Managed by DevKit.' },
+    })
+    mcpWorkersApi.getInstanceCredentials.mockResolvedValue({
+      instanceId: instance.instanceId,
+      revision: 4,
+      credentials: {},
+      targets: [{
+        target: 'mcpServers.github.env.GITHUB_TOKEN',
+        server: 'github',
+        variable: 'GITHUB_TOKEN',
+        label: 'GitHub · Token',
+        enabled: true,
+      }],
+    })
+    render(<ServicesPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Configure upstream credentials' }))
+    expect(await screen.findByText('GitHub · Token')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Browse KeePassXC entries' })[1]!)
+    await waitFor(() => expect(mcpWorkersApi.listKeePassEntries).toHaveBeenCalledOnce())
+    const assignment = screen.getAllByRole('combobox').at(-1)!
+    fireEvent.change(assignment, { target: { value: 'Dev Secrets/GitHub Token' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save assignments' }))
+    await waitFor(() => expect(mcpWorkersApi.assignInstanceCredentials).toHaveBeenCalledWith(
+      instance.instanceId,
+      4,
+      { 'mcpServers.github.env.GITHUB_TOKEN': 'Dev Secrets/GitHub Token' },
+    ))
+  })
+
+  it('builds the one-time credential permission command for the exact Manager data root', async () => {
+    const instance = {
+      instanceId: '00000000-0000-4000-8000-000000000001',
+      definitionId: 'localmcp',
+      installedVersion: '1.0.0',
+      enabled: true,
+      runtimeState: 'stopped',
+      healthState: 'unknown',
+      role: 'none',
+      priority: 0,
+      verifiedCapabilities: [],
+    }
+    mcpWorkersApi.getConnectionStatus.mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with MCPWorkers API v1.' })
+    mcpWorkersApi.getSnapshot.mockResolvedValue({
+      definitions: [{ id: 'localmcp', name: 'LocalMCP', definitionVersion: '1.0.0', capabilities: [], platforms: ['win32-x64'] }],
+      instances: [instance],
+    })
+    mcpWorkersApi.getManagerRuntimeStatus.mockResolvedValue({
+      dataRoot: "C:\\MCPWorkers\\Sondr's Store\\.mcpworkers",
+      runtime: { state: 'managed', ownership: 'devkit', pid: 1234, detail: 'Managed by DevKit.' },
+    })
+    mcpWorkersApi.getInstanceCredentials.mockRejectedValue(Object.assign(new Error('Credential scope required.'), { status: 403 }))
+    render(<ServicesPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Configure upstream credentials' }))
+    const command = await screen.findByText(/MCPWORKERS_DATA_ROOT/)
+    expect(command.textContent).toContain("Sondr''s Store")
+    expect(command.textContent).toContain('finally')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy command' }))
+    await waitFor(() => expect(window.api.copyToClipboard).toHaveBeenCalledWith(command.textContent))
   })
 
   it('shows health-check API errors inside the affected Worker card', async () => {

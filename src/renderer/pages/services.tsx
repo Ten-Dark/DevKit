@@ -7,7 +7,7 @@ import { PageHeader } from '../components/page-header'
 import type { ServiceDefinition, ServiceRuntimeSnapshot } from '../../main/core/contracts'
 import type { DependencyPlan } from '../../main/core/dependency-engine'
 import type { RuntimeServiceDetails, RuntimeServiceItem } from '../../main/core/runtime-core'
-import type { McpWorkersConnectionStatus, McpWorkersHealthStatus, McpWorkersInstance, McpWorkersSnapshot } from '../../main/integrations/mcpworkers-client.js'
+import type { McpWorkersConnectionStatus, McpWorkersHealthStatus, McpWorkersInstance, McpWorkersInstanceCredentials, McpWorkersSnapshot } from '../../main/integrations/mcpworkers-client.js'
 import type { SecretProviderEntry } from '../../main/secrets/secret-provider.js'
 import type { McpWorkersManagerRuntimeState } from '../../main/integrations/mcpworkers-manager-runtime.js'
 
@@ -86,6 +86,14 @@ export default function ServicesPage() {
   const [keepassEntryPath, setKeepassEntryPath] = useState('')
   const [keepassEntries, setKeepassEntries] = useState<SecretProviderEntry[]>([])
   const [keepassEntriesLoading, setKeepassEntriesLoading] = useState(false)
+  const [mcpWorkersCredentialPanelId, setMcpWorkersCredentialPanelId] = useState<string | null>(null)
+  const [mcpWorkersCredentialData, setMcpWorkersCredentialData] = useState<Record<string, McpWorkersInstanceCredentials>>({})
+  const [mcpWorkersCredentialSelections, setMcpWorkersCredentialSelections] = useState<Record<string, Record<string, string>>>({})
+  const [mcpWorkersCredentialBusyId, setMcpWorkersCredentialBusyId] = useState<string | null>(null)
+  const [mcpWorkersCredentialScopeNeededId, setMcpWorkersCredentialScopeNeededId] = useState<string | null>(null)
+  const mcpWorkersCredentialScopeCommand = mcpWorkersRuntimeStatus?.dataRoot
+    ? `$previousMcpWorkersDataRoot = $env:MCPWORKERS_DATA_ROOT; try { $env:MCPWORKERS_DATA_ROOT = '${mcpWorkersRuntimeStatus.dataRoot.replace(/'/g, "''")}'; npm start -- client create --id devkit-credentials --label "DevKit credential setup" --secret-ref "Dev Secrets / MCPWorkers / DevKit Credential Setup" --scopes workers.read,workers.health,workers.lifecycle,workers.credentials } finally { if ($null -eq $previousMcpWorkersDataRoot) { Remove-Item Env:MCPWORKERS_DATA_ROOT -ErrorAction SilentlyContinue } else { $env:MCPWORKERS_DATA_ROOT = $previousMcpWorkersDataRoot } }`
+    : null
 
   const [loading, setLoading] = useState(true)
   const [busyServiceId, setBusyServiceId] = useState<string | null>(null)
@@ -359,6 +367,57 @@ export default function ServicesPage() {
     }
   }
 
+  const openMcpWorkersCredentialSetup = async (instance: McpWorkersInstance) => {
+    setMcpWorkersCredentialBusyId(instance.instanceId)
+    setMcpWorkersCredentialScopeNeededId(null)
+    setError(null)
+    try {
+      const data = await window.api.mcpWorkers.getInstanceCredentials(instance.instanceId)
+      setMcpWorkersCredentialData((current) => ({ ...current, [instance.instanceId]: data }))
+      setMcpWorkersCredentialSelections((current) => ({ ...current, [instance.instanceId]: data.credentials }))
+      setMcpWorkersCredentialPanelId(instance.instanceId)
+    } catch (cause) {
+      const apiError = cause && typeof cause === 'object' ? cause as { status?: unknown } : {}
+      if (apiError.status === 403) {
+        setMcpWorkersCredentialScopeNeededId(instance.instanceId)
+        setMcpWorkersCredentialPanelId(instance.instanceId)
+      } else {
+        setError(cause instanceof Error ? cause.message : 'Could not load Worker credential assignments.')
+      }
+    } finally {
+      setMcpWorkersCredentialBusyId(null)
+    }
+  }
+
+  const saveMcpWorkersCredentialAssignments = async (instanceId: string) => {
+    const data = mcpWorkersCredentialData[instanceId]
+    if (!data) return
+    const selections = mcpWorkersCredentialSelections[instanceId] ?? {}
+    const references: Record<string, string> = {}
+    for (const target of data.targets) {
+      const reference = selections[target.target]
+      if (target.enabled && reference) references[target.target] = reference
+    }
+    setMcpWorkersCredentialBusyId(instanceId)
+    setError(null)
+    try {
+      const updated = await window.api.mcpWorkers.assignInstanceCredentials(instanceId, data.revision, references)
+      setMcpWorkersCredentialData((current) => ({ ...current, [instanceId]: updated }))
+      setMcpWorkersCredentialSelections((current) => ({ ...current, [instanceId]: updated.credentials }))
+      setNotice('Credential assignments saved. They take effect on the next Manager-controlled start or restart.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save Worker credential assignments.')
+    } finally {
+      setMcpWorkersCredentialBusyId(null)
+    }
+  }
+
+  const copyMcpWorkersCredentialScopeCommand = async () => {
+    if (!mcpWorkersCredentialScopeCommand) return
+    await window.api.copyToClipboard(mcpWorkersCredentialScopeCommand)
+    setNotice('Permission setup command copied.')
+  }
+
   const serviceNames = useMemo(
     () => new Map(services.map(({ service }) => [service.id, service.name])),
     [services],
@@ -607,6 +666,7 @@ export default function ServicesPage() {
           {mcpWorkersStatus?.state === 'connected' ? (
             <div className="service-form-actions">
               <strong>Authenticated</strong>
+              <Button variant="secondary" onClick={() => void selectKeePassDatabase()} disabled={keepassEntriesLoading}>Browse KeePassXC entries</Button>
               <Button variant="secondary" onClick={() => void refreshMcpWorkers()} disabled={mcpWorkersBusy}>Refresh Workers</Button>
               <Button variant="ghost" onClick={() => void disconnectMcpWorkers()} disabled={mcpWorkersBusy}>Disconnect</Button>
             </div>
@@ -683,6 +743,104 @@ export default function ServicesPage() {
                       </div>
                     )}
                   </div>
+                  {instance.definitionId === 'localmcp' && (
+                    <div className="service-card-actions">
+                      <Button className="service-button-compact" variant="secondary" onClick={() => void openMcpWorkersCredentialSetup(instance)} disabled={mcpWorkersCredentialBusyId === instance.instanceId}>
+                        Configure upstream credentials
+                      </Button>
+                    </div>
+                  )}
+                  {mcpWorkersCredentialPanelId === instance.instanceId && (
+                    <div className="service-credential-panel">
+                      <div className="service-form-hint">
+                        <strong>Upstream MCP credentials</strong>
+                        <p>Choose the KeePassXC entry for each enabled MCP server. Use the same database as your DevKit client token. Only entry references are saved; secret values are requested by Manager at runtime.</p>
+                      </div>
+                      {mcpWorkersCredentialScopeNeededId === instance.instanceId ? (
+                        <div className="service-form-hint service-details-wide">
+                          <strong>One-time permission update required</strong>
+                          <p>The current DevKit client is read-only for credential assignments. Create a separate scoped client; this does not grant Manager root access.</p>
+                          {mcpWorkersCredentialScopeCommand ? (
+                            <>
+                              <p>Run this PowerShell command from the <code>MCPWorkers/platform/worker-manager</code> folder. It targets the exact storage folder already used by this Manager and restores the terminal environment afterwards:</p>
+                              <code className="service-event-line">{mcpWorkersCredentialScopeCommand}</code>
+                              <div className="service-form-actions">
+                                <Button variant="secondary" onClick={() => void copyMcpWorkersCredentialScopeCommand()}>Copy command</Button>
+                                <Button variant="ghost" onClick={() => setMcpWorkersCredentialPanelId(null)}>Close</Button>
+                              </div>
+                            </>
+                          ) : (
+                            <p>Select the MCPWorkers storage folder and launch the Manager from DevKit before creating the credential client.</p>
+                          )}
+                          <p>After creating it, disconnect the current DevKit connection, refresh KeePassXC entries, then select the new entry and reconnect. The existing client remains unchanged.</p>
+                        </div>
+                      ) : (
+                        <>
+                          {mcpWorkersRuntimeStatus?.runtime.state === 'external' && (
+                            <p className="service-form-hint service-details-wide">
+                              Automatic KeePassXC resolution requires a Manager launched by DevKit. Stop this externally launched Manager yourself, then use “Connect / Launch Manager” above.
+                            </p>
+                          )}
+                          {mcpWorkersRuntimeStatus?.runtime.state !== 'managed' && mcpWorkersRuntimeStatus?.runtime.state !== 'external' && (
+                            <p className="service-form-hint service-details-wide">
+                              Launch the Manager from DevKit using “Connect / Launch Manager” above. Credential assignments become available after DevKit owns the Manager process.
+                            </p>
+                          )}
+                          {keepassEntries.length === 0 && (
+                            <div className="service-form-actions">
+                              <span>Load entries from your KeePassXC database to assign credentials.</span>
+                              <Button variant="secondary" onClick={() => void selectKeePassDatabase()} disabled={keepassEntriesLoading}>
+                                {keepassEntriesLoading ? 'Loading entries…' : 'Browse KeePassXC entries'}
+                              </Button>
+                            </div>
+                          )}
+                          {mcpWorkersCredentialData[instance.instanceId]?.targets.length === 0 && (
+                            <p className="service-form-hint">No upstream environment variables were found. Add an environment variable to an enabled MCP server in the LocalMCP configuration first.</p>
+                          )}
+                          {(mcpWorkersCredentialData[instance.instanceId]?.targets ?? []).map((target) => {
+                            const selectedReference = mcpWorkersCredentialSelections[instance.instanceId]?.[target.target] ?? ''
+                            const entryExists = keepassEntries.some((entry) => entry.path === selectedReference)
+                            return (
+                              <div className="service-form-field service-credential-row" key={target.target}>
+                                <label>{target.label}</label>
+                                {target.enabled ? (
+                                  <select
+                                    className="input"
+                                    value={selectedReference}
+                                    onChange={(event) => setMcpWorkersCredentialSelections((current) => ({
+                                      ...current,
+                                      [instance.instanceId]: {
+                                        ...(current[instance.instanceId] ?? {}),
+                                        [target.target]: event.target.value,
+                                      },
+                                    }))}
+                                  >
+                                    <option value="">Not assigned</option>
+                                    {selectedReference && !entryExists && <option value={selectedReference}>Saved KeePassXC entry</option>}
+                                    {keepassEntries.map((entry) => (
+                                      <option key={entry.path} value={entry.path}>
+                                        {entry.groupPath ? entry.groupPath + ' / ' + entry.title : entry.title}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <small>This MCP server is disabled. Its saved assignment will be removed when you save.</small>
+                                )}
+                              </div>
+                            )
+                          })}
+                          <div className="service-form-actions">
+                            <Button variant="ghost" onClick={() => setMcpWorkersCredentialPanelId(null)}>Close</Button>
+                            <Button onClick={() => void saveMcpWorkersCredentialAssignments(instance.instanceId)}
+                              disabled={!mcpWorkersCredentialData[instance.instanceId] || mcpWorkersCredentialBusyId === instance.instanceId || mcpWorkersRuntimeStatus?.runtime.state !== 'managed'}>
+                              {mcpWorkersCredentialBusyId === instance.instanceId ? 'Saving…' : 'Save assignments'}
+                            </Button>
+                          </div>
+                          <small>Changes apply on the next Manager-controlled start or restart. KeePassXC unlock stays in DevKit Main Process and expires after 120 seconds or 32 uses.</small>
+                        </>
+                      )}
+                    </div>
+                  )}
                   {mcpWorkersCheckResults[instance.instanceId] && (() => {
                     const result = mcpWorkersCheckResults[instance.instanceId]!
                     return (

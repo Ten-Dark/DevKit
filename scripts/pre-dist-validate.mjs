@@ -11,6 +11,7 @@ function normalizePath(...segments) {
 
 const REQUIRED_FILES = [
   normalizePath(outDir, 'main', 'main.js'),
+  normalizePath('resources', 'native', 'DevKit.CredentialBroker.exe'),
   normalizePath(outDir, 'preload', 'preload.cjs'),
   normalizePath(outDir, 'renderer', 'index.html'),
   normalizePath(outDir, 'main', 'native', 'windows_process_control.node'),
@@ -119,6 +120,14 @@ function validate(projectRoot) {
   )
   if (!managerSidecarConfigured) {
     missing.push('build.extraResources must bundle the MCPWorkers Manager sidecar as mcpworkers-manager')
+  }
+  const credentialBrokerConfigured = (buildConfig.extraResources || []).some((resource) =>
+    typeof resource === 'object' &&
+    resource.from === 'resources/native/DevKit.CredentialBroker.exe' &&
+    resource.to === 'native/DevKit.CredentialBroker.exe',
+  )
+  if (!credentialBrokerConfigured) {
+    missing.push('build.extraResources must bundle the Windows credential broker helper as native/DevKit.CredentialBroker.exe')
   }
   if (process.env.REQUIRE_WINDOWS_CODE_SIGNING === '1' && !buildConfig.win?.signtoolOptions?.publisherName) {
     missing.push('build.win.signtoolOptions.publisherName must be configured for updater signature verification.')

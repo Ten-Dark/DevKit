@@ -45,8 +45,8 @@ npm --prefix platform/worker-manager run start -- client create --id devkit --la
 The Manager generates the client token directly in KeePassXC and returns only non-secret metadata. It stores only the token hash. Manage/revoke with:
 
 ```powershell
-npm --prefix platform/worker-manager run start -- client lis
-npm --prefix platform/worker-manager run start -- client revoke devki
+npm --prefix platform/worker-manager run start -- client list
+npm --prefix platform/worker-manager run start -- client revoke devkit
 ```
 
 DevKit resolves the entry using its KeePassXC Secret Provider. On explicit Connect/Unlock, the master password is entered in a separate visible PowerShell secure-string prompt; it never enters Renderer state or preload IPC. The Main Process passes it to KeePassXC CLI through stdin and uses it only for the unlock attempt. DevKit stores only an OS-encrypted KeePassXC reference and keeps the resolved client token in Main Process memory while unlocked. After application restart, the user unlocks again.
@@ -56,8 +56,25 @@ DevKit resolves the entry using its KeePassXC Secret Provider. On explicit Conne
 - `workers.read`: Definition/Instance list and detail.
 - `workers.health`: explicit per-Instance health checks.
 - `workers.lifecycle`: explicit start/stop/restart.
+- `workers.credentials`: read or replace only one Worker's per-Instance secret-reference mapping through `GET/PUT /v1/instances/{instanceId}/credentials`. It does not expose secret values, global credential references, generic Worker configuration writes or Manager root access.
 
-Definition mutation, package operations, worker configuration, credential management, recovery and failover are not exposed by the DevKit client.
+The existing `devkit` client remains scoped to read, health and lifecycle. The optional credential workflow uses a separate `devkit-credentials` client with the additional `workers.credentials` scope. Definition mutation, package operations, generic worker configuration, recovery and failover are not exposed by the DevKit client.
+
+### 3.3 Worker credential resolution
+
+The optional upstream MCP credential workflow is limited to LocalMCP server environment variables. DevKit stores only KeePassXC entry references in the per-Instance mapping; the API never accepts or returns secret values.
+
+Provision a separate scoped client from the same Manager data root:
+
+```powershell
+npm --prefix platform/worker-manager run start -- client create --id devkit-credentials --label "DevKit credential setup" --secret-ref "Dev Secrets / MCPWorkers / DevKit Credential Setup" --scopes workers.read,workers.health,workers.lifecycle,workers.credentials
+```
+
+The Manager creates the token in KeePassXC. Add/select that entry in DevKit and reconnect; the existing read/health/lifecycle client remains unchanged.
+
+Credential values are resolved only when DevKit launched and still owns the Manager process. DevKit starts a session-scoped Windows named-pipe broker with a random capability. The Manager helper authenticates the actual pipe client PID, and DevKit independently verifies the Manager process identity before resolving an entry through KeePassXC in the Main Process. Only the LocalMCP upstream MCP-server credential target is accepted. Secret values travel over the local broker directly into the Worker start environment; they are not sent through API v1, persisted in Worker configuration, exposed to the Renderer or written to logs. Updated mappings take effect on the next Manager-controlled start or restart.
+
+An externally attached Manager is non-owning and cannot use DevKit's session broker. The UI therefore allows inspection but disables assignment writes for that Manager. The current native broker helper is Windows x64-only and is bundled self-contained in the installer; building from source requires the .NET 10 SDK.
 
 ## 4. Implemented Stage 2 integration
 
@@ -70,7 +87,7 @@ Definition mutation, package operations, worker configuration, credential manage
 7. Bounded requests, sanitized errors and no token-bearing diagnostics.
 8. Worker Instance lifecycle remains explicit; Manager startup and shutdown are coordinated by DevKit Runtime under the ownership policy below.
 
-MCPWorkers remains authoritative for advanced package, credential, activation, recovery and failover workflows.
+MCPWorkers remains authoritative for package, configuration, activation, recovery and failover workflows. DevKit exposes only the narrow per-Instance credential-reference workflow described in section 3.2; credential values are resolved separately through the session-scoped broker and are never sent through API v1.
 
 ## 4.1 DevKit Runtime ownership of the Manager
 
@@ -84,6 +101,7 @@ MCPWorkers remains authoritative for advanced package, credential, activation, r
 - DevKit builds the Manager CLI into `dist-electron/mcpworkers-manager/manager.mjs` from the sibling MCPWorkers source checkout and includes it as `resources/mcpworkers-manager/manager.mjs` in the installer. At runtime, DevKit launches that bundle through its own Electron executable with `ELECTRON_RUN_AS_NODE=1`; it does not depend on global Node or a manually opened terminal.
 - The Manager data root is passed through the non-secret `MCPWORKERS_DATA_ROOT` environment setting. Development defaults to the existing sibling `MCPWorkers/.mcpworkers` directory. Packaged builds use the existing data root selected through Services; DevKit persists only that path in `mcpworkers-manager-runtime.json` under its own user-data directory. `DEVKIT_MCPWORKERS_DATA_ROOT` remains an optional deployment override. The selected root must already contain a regular `registry/registry.json`; the Manager may provision its own DPAPI-protected daemon token under that root if one does not exist. DevKit does not create a new data-root directory or migrate existing data.
 - DevKit creates a random per-session Windows named pipe and passes its path to the Manager as `DEVKIT_MCPWORKERS_SHUTDOWN_PIPE`. The Manager sends a readiness handshake and listens for a shutdown request. Runtime waits for graceful exit, then uses its verified process handle for bounded fallback termination only if necessary. The pipe path is transient and is not a credential.
+- When the Manager is launched and owned by the current DevKit session, Runtime may also create a separate session-scoped credential broker pipe and random capability. It passes only those transient values to the Manager process, then binds the broker to the verified Manager PID after readiness. The broker is closed on failed startup, Manager shutdown or Runtime disposal. External Manager attachment never creates or claims a credential broker.
 
 ## 5. Migration policy
 
