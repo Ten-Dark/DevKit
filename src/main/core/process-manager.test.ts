@@ -86,6 +86,28 @@ describe('process manager', () => {
     await expect(manager.start(service, { ...launchSpec(), args: ['bad\0argument'] })).rejects.toThrow(/valid string/)
   })
 
+  it('allows only the two session-scoped broker variables for the MCPWorkers Manager process', async () => {
+    const manager = createProcessManager({ stateFilePath })
+    const managerService = { ...service, id: 'mcpworkers-manager', name: 'MCPWorkers Manager' }
+    await expect(manager.start(managerService, {
+      ...launchSpec(['-e', 'setInterval(() => {}, 1000)']),
+      env: {
+        DEVKIT_MCPWORKERS_SECRET_PIPE: String.raw`\\.\pipe\devkit-mcpworkers-secrets-test`,
+        DEVKIT_MCPWORKERS_SECRET_CAPABILITY: 'a'.repeat(64),
+      },
+    })).resolves.toMatchObject({ state: 'present', identityVerified: true })
+    const persistedState = await fs.readFile(stateFilePath, 'utf8')
+    expect(persistedState).not.toContain('a'.repeat(64))
+    expect(persistedState).not.toContain('DEVKIT_MCPWORKERS_SECRET_CAPABILITY')
+    await manager.stop(managerService)
+    await expect(manager.start({ ...service, id: 'other-worker' }, {
+      ...launchSpec(), env: { DEVKIT_MCPWORKERS_SECRET_CAPABILITY: 'a'.repeat(64) },
+    })).rejects.toThrow(/not allowed/)
+    await expect(manager.start(managerService, {
+      ...launchSpec(), env: { OTHER_SECRET: 'not-allowed' },
+    })).rejects.toThrow(/not allowed/)
+  })
+
   it('does not reattach to or terminate a PID recorded by a previous app session', async () => {
     const firstManager = createProcessManager({ stateFilePath, gracefulStopTimeoutMs: 2_000 })
     const started = await firstManager.start(service, launchSpec())

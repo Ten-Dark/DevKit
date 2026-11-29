@@ -42,18 +42,18 @@ An MVP is complete when:
 
 MVP completion does **not** require every edge case, optional feature, visual refinement, generalized abstraction, or full-repository audit to be finished. Do not label a feature complete if a core security or correctness requirement in its feature specification is unmet.
 
-## Stage 3 — Comprehensive stage audit and correction
+## Stage 3 — Acceptance and correction
 
-After the planned implementation chain is complete and integrated:
+After the planned implementation chain is complete and integrated, validate the delivered scope:
 
-1. Review the whole stage against its requirements, contracts and acceptance criteria.
-2. Review cross-module integration, security boundaries, data handling and failure recovery where relevant.
+1. Review only the changed zone, its direct integration edges and the task's acceptance criteria.
+2. Inspect security boundaries, data handling and failure recovery only where the changed behavior touches them.
 3. Run the appropriate test, lint, type-check, build, packaging and integration validation suite.
 4. Record concrete findings with severity, evidence and affected scope.
 5. Fix blocking and in-scope findings, then rerun affected validation.
 6. Document the result and release/integrate the completed stage.
 
-This is the normal point for a comprehensive audit. Do not repeat a repository-wide audit after every small implementation task.
+A repository-wide audit is not a default stage gate. Expand the review only when concrete findings, broad architectural impact or release risk justify it.
 
 ### Immediate-stop exceptions
 
@@ -89,13 +89,13 @@ Priorities describe impact, not implementation order by themselves. Reassess the
 
 ## Review, testing, and audit policy
 
-Validation during implementation must be proportional to the changed code, user impact and risk. Comprehensive review is normally performed at the end of the major stage, once its components can be evaluated together.
+Validation during implementation and at stage boundaries must be proportional to the changed code, user impact and risk. Review the changed zone and its direct integration edges; broaden only when evidence, scope or risk justify it.
 
 ### Required approach
 
 - Confirm the working branch and clean/expected worktree before beginning.
 - Run focused tests during implementation and expand them for process boundaries, shared contracts, sensitive data and packaging changes.
-- At stage completion, review all stage files and cross-module integration as one coherent unit.
+- At stage completion, verify the changed files and direct cross-module integration paths as one coherent unit.
 - Record concrete findings and actionable follow-up work; do not create reports merely to demonstrate that an audit occurred.
 
 ### Prohibited waste patterns
@@ -121,9 +121,14 @@ A focused peer review is sufficient for ordinary low-risk changes. An auditor is
 
 - Read the relevant feature specification and only the project documentation needed for the task.
 - Confirm the working branch and working-tree state before editing. Never overwrite or mix another agent's uncommitted work.
+- Work autonomously on one bounded task and its defined zone of responsibility. Inspect adjacent code only when required by a concrete dependency, contract or failure.
+- Implement the working vertical slice first. Run focused checks during implementation; do not create audit reports or repeat broad reviews without a decision or acceptance need.
+- Do not pause for user input when a safe, reversible and specification-compliant decision is available. Record genuine blockers with the exact action, location and reason, then continue all independent work.
 - Keep changes scoped to the active task. Do not bundle unrelated refactors or opportunistic cleanup.
-- Prefer small, reviewable commits with Conventional Commit messages.
-- Report what works, what was validated, known limitations, and any deferred P0/P1 issues.
+- Use Conventional Commit messages. Agents may commit and push task-scoped changes and open, update or close pull requests when relevant validation passes.
+- Preserve unrelated modified, untracked and deleted files; stage only files belonging to the active task.
+- Do not merge pull requests, force-push, delete user data or perform destructive cleanup unless explicitly authorized.
+- Report what works, what was validated, known limitations, deferred P0/P1 issues and any user action still required.
 - Do not claim a task is integrated until the changes are actually merged into the intended branch.
 
 ### Agent autonomy, Git and CI constraints
