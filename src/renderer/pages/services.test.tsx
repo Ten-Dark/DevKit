@@ -121,8 +121,8 @@ afterEach(() => {
 describe('Services page', () => {
   it('renders an empty state when no services are registered', async () => {
     render(<ServicesPage />)
-    expect(await screen.findByText('No services registered yet.')).toBeTruthy()
-    expect(screen.getByText(/Register a local executable/)).toBeTruthy()
+    expect(await screen.findByText('No additional Runtime services registered.')).toBeTruthy()
+    expect(screen.getByText(/Register a local service/)).toBeTruthy()
   })
 
   it('shows MCPWorkers API liveness without claiming authenticated connection', async () => {
@@ -395,6 +395,30 @@ describe('Services page', () => {
       },
       readinessProbe: { url: 'http://127.0.0.1:4317/health' },
     })
+  })
+
+  it('renders the MCPWorkers Manager only inside its platform group, not as a duplicate Runtime card', async () => {
+    runtimeApi.listServices.mockResolvedValue([
+      runningItem,
+      {
+        ...runningItem,
+        service: { ...service, id: 'mcpworkers-manager', name: 'MCPWorkers Manager' },
+        snapshot: { ...runningItem.snapshot, serviceId: 'mcpworkers-manager' },
+      },
+    ])
+    mcpWorkersApi.getConnectionStatus.mockResolvedValue({
+      state: 'connected',
+      baseUrl: 'http://127.0.0.1:43127',
+      clientId: 'devkit',
+      detail: 'Authenticated with MCPWorkers API v1.',
+    })
+    mcpWorkersApi.getSnapshot.mockResolvedValue({ definitions: [], instances: [] })
+    render(<ServicesPage />)
+
+    expect(await screen.findByText('MCPWorkers')).toBeTruthy()
+    expect(screen.queryByText('MCPWorkers Manager')).toBeNull()
+    expect(screen.getByText('Runtime services').parentElement?.querySelector('strong')?.textContent).toBe('1')
+    expect(screen.getByText('Services managed by MCPWorkers')).toBeTruthy()
   })
 
   it('labels registered services as Runtime-managed', async () => {

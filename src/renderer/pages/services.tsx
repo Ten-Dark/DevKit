@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Activity, AlertCircle, CheckCircle2, ChevronDown, ChevronRight, CircleStop, Play, Plus, RefreshCw, Server, Trash2 } from 'lucide-react'
+import { Activity, AlertCircle, Blocks, CheckCircle2, ChevronDown, ChevronRight, CircleStop, Play, Plus, RefreshCw, Server, Trash2 } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { Card, CardBody, CardTitle } from '../components/ui/card'
@@ -46,6 +46,11 @@ const EMPTY_FORM: ServiceFormState = {
 
 function slugify(value: string): string {
   return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64)
+}
+
+function displayState(value: string): string {
+  const normalized = value.replace(/[-_]/g, ' ')
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1)
 }
 
 function stateLabel(state: ServiceRuntimeSnapshot['state']): string {
@@ -423,6 +428,12 @@ export default function ServicesPage() {
     [services],
   )
 
+  // The Manager has a dedicated platform view; keep its Runtime record for lifecycle checks without rendering it twice.
+  const runtimeServices = useMemo(
+    () => services.filter(({ service }) => service.id !== 'mcpworkers-manager'),
+    [services],
+  )
+
   const updateForm = (key: keyof ServiceFormState, value: string) => {
     setForm((current) => {
       const next = { ...current, [key]: value }
@@ -613,14 +624,25 @@ export default function ServicesPage() {
       {error && <div className="service-message service-message-error" role="alert"><AlertCircle size={16} />{error}</div>}
       {notice && <div className="service-message service-message-success" role="status"><CheckCircle2 size={16} />{notice}</div>}
 
+      <section className="mcpworkers-platform-group" aria-labelledby="mcpworkers-platform-title">
+        <div className="mcpworkers-platform-heading">
+          <div>
+            <h2 id="mcpworkers-platform-title">MCPWorkers</h2>
+            <p>Manager runtime, API connection and managed Worker Instances</p>
+          </div>
+          <span className="mcpworkers-platform-kind">Platform</span>
+        </div>
       <Card>
-        <CardTitle icon={<Server size={16} />}>MCPWorkers Manager</CardTitle>
+        <CardTitle icon={<Server size={16} />}>Manager</CardTitle>
         <CardBody>
           {mcpWorkersHealth ? (
             <>
               <strong>{mcpWorkersHealth.state === 'reachable' ? 'API v1 reachable' : mcpWorkersHealth.state === 'unavailable' ? 'Unavailable' : mcpWorkersHealth.state === 'incompatible' ? 'Incompatible API' : 'Connection error'}</strong>
               <p>{mcpWorkersHealth.detail}</p>
-              <small>{mcpWorkersHealth.baseUrl}</small>
+              <details className="service-advanced-details">
+                <summary>Advanced details</summary>
+                <p>API endpoint: <code>{mcpWorkersHealth.baseUrl}</code></p>
+              </details>
             </>
           ) : 'Checking MCPWorkers Manager API…'}
           <div className="service-form-hint service-details-wide">
@@ -635,8 +657,12 @@ export default function ServicesPage() {
             </strong>
             <p>{mcpWorkersRuntimeStatus?.runtime.detail ?? 'Checking Runtime ownership…'}</p>
             <small>
-              MCPWorkers storage: {mcpWorkersRuntimeStatus?.dataRoot ?? 'Not detected'}
+              Storage: {mcpWorkersRuntimeStatus?.dataRoot ? 'Configured' : 'Not configured'}
             </small>
+            <details className="service-advanced-details">
+              <summary>Advanced details</summary>
+              <p>Data directory: <code>{mcpWorkersRuntimeStatus?.dataRoot ?? 'Not configured'}</code></p>
+            </details>
             <p className="service-form-hint">
               {mcpWorkersRuntimeStatus?.dataRoot
                 ? 'Existing MCPWorkers storage found. It contains the Manager registry and configuration. DevKit reuses it and does not create a replacement.'
@@ -659,10 +685,14 @@ export default function ServicesPage() {
       </Card>
 
       <Card>
-        <CardTitle icon={<Server size={16} />}>MCPWorkers connection</CardTitle>
+        <CardTitle icon={<Blocks size={16} />}>API connection & managed services</CardTitle>
         <CardBody>
           <p>{mcpWorkersStatus?.detail ?? 'Checking authenticated Manager connection…'}</p>
-          <small>Manager API: http://127.0.0.1:43127 · Worker lifecycle is owned by MCPWorkers.</small>
+          <p>Worker lifecycle is controlled by MCPWorkers. DevKit does not manage Worker processes directly.</p>
+          <details className="service-advanced-details">
+            <summary>Advanced details</summary>
+            <p>Manager API endpoint: <code>http://127.0.0.1:43127</code></p>
+          </details>
           {mcpWorkersStatus?.state === 'connected' ? (
             <div className="service-form-actions">
               <strong>Authenticated</strong>
@@ -713,6 +743,11 @@ export default function ServicesPage() {
           )}
         </CardBody>
         {mcpWorkersSnapshot && (
+          <>
+          <div className="mcpworkers-managed-heading">
+            <h3>Services managed by MCPWorkers</h3>
+            <span>{mcpWorkersSnapshot.instances.length} Worker {mcpWorkersSnapshot.instances.length === 1 ? 'Instance' : 'Instances'}</span>
+          </div>
           <div className="services-grid">
             {mcpWorkersSnapshot.instances.map((instance) => {
               const definition = mcpWorkersSnapshot.definitions.find((item) => item.id === instance.definitionId)
@@ -726,12 +761,18 @@ export default function ServicesPage() {
                   </div>
                   <div className="service-card-meta">
                     <span>Version <strong>{instance.installedVersion}</strong></span>
-                    <span>Runtime <strong>{instance.runtimeState}</strong></span>
-                    <span>Health <strong>{instance.healthState}</strong></span>
+                    <span>Runtime <strong>{displayState(instance.runtimeState)}</strong></span>
+                    <span>Health <strong>{displayState(instance.healthState)}</strong></span>
                     <span>Enabled <strong>{instance.enabled ? 'Yes' : 'No'}</strong></span>
-                    {instance.role && <span>Role <strong>{instance.role}</strong></span>}
-                    {instance.priority !== undefined && <span>Priority <strong>{instance.priority}</strong></span>}
-                    <span>Verified capabilities <strong>{instance.verifiedCapabilities?.join(', ') || 'None verified'}</strong></span>
+                    {instance.role && instance.role !== 'none' && <span>Role <strong>{displayState(instance.role)}</strong></span>}
+                    <details className="service-advanced-details service-details-wide">
+                      <summary>Advanced details</summary>
+                      <div className="service-details-grid">
+                        <div><span>Instance ID</span><code>{instance.instanceId}</code></div>
+                        <div><span>Priority</span><strong>{instance.priority}</strong></div>
+                        <div className="service-details-wide"><span>Verified capabilities</span><code>{instance.verifiedCapabilities?.join(', ') || 'None verified'}</code></div>
+                      </div>
+                    </details>
                     {definition?.credentialRequirements && definition.credentialRequirements.length > 0 && (
                       <div className="service-details-wide service-credential-requirements">
                         <span>Credential requirements</span>
@@ -881,14 +922,17 @@ export default function ServicesPage() {
             })}
             {mcpWorkersSnapshot.instances.length === 0 && <div className="empty-state">No Worker Instances are registered in MCPWorkers.</div>}
           </div>
+          </>
         )}
       </Card>
 
+      </section>
+
       <div className="services-toolbar">
         <div className="services-summary">
-          <span><strong>{services.length}</strong> registered</span>
-          <span><strong>{services.filter((item) => item.snapshot.state === 'running').length}</strong> running</span>
-          <span><strong>{services.filter((item) => item.snapshot.state === 'degraded').length}</strong> degraded</span>
+          <span><strong>{runtimeServices.length}</strong> Runtime services</span>
+          <span><strong>{runtimeServices.filter((item) => item.snapshot.state === 'running').length}</strong> running</span>
+          <span><strong>{runtimeServices.filter((item) => item.snapshot.state === 'degraded').length}</strong> degraded</span>
         </div>
         <div className="toolbar">
           <Button variant="secondary" onClick={() => void refresh()} disabled={loading}><RefreshCw size={14} /> Refresh</Button>
@@ -968,15 +1012,15 @@ export default function ServicesPage() {
 
       {loading ? (
         <div className="empty-state">Loading services…</div>
-      ) : services.length === 0 ? (
+      ) : runtimeServices.length === 0 ? (
         <div className="empty-state">
           <Server size={36} />
-          <p>No services registered yet.</p>
-          <span>Register a local executable to begin managing its lifecycle.</span>
+          <p>No additional Runtime services registered.</p>
+          <span>Register a local service to add it to this list. MCPWorkers is managed above.</span>
         </div>
       ) : (
         <div className="services-grid">
-          {services.map(({ service, snapshot }) => (
+          {runtimeServices.map(({ service, snapshot }) => (
             <Card key={service.id}>
               <div className="service-card-heading">
                 <div className="service-card-icon"><Server size={18} /></div>

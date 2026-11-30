@@ -51,6 +51,28 @@ function createProcessManager() {
 }
 
 describe('McpWorkersManagerRuntime', () => {
+  it('surfaces a persisted unobservable process when the Manager API is unavailable', async () => {
+    const processManager = createProcessManager();
+    processManager.getObservation = vi.fn().mockResolvedValue({
+      ...observation('unobservable'),
+      pid: 6416,
+      identityVerified: false,
+    });
+    const client = { getHealth: vi.fn().mockResolvedValue(health('unavailable')) };
+    const runtime = new McpWorkersManagerRuntime({
+      processManager,
+      client: client as unknown as Pick<McpWorkersClient, 'getHealth'>,
+      resolveLaunchSpec: vi.fn().mockResolvedValue(launchSpec),
+    });
+
+    await expect(runtime.getProcessObservation()).resolves.toMatchObject({
+      state: 'unobservable',
+      pid: 6416,
+      identityVerified: false,
+    });
+    expect(client.getHealth).not.toHaveBeenCalled();
+  });
+
   it('attaches to an already-running external Manager without claiming or stopping it', async () => {
     const processManager = createProcessManager();
     const client = { getHealth: vi.fn().mockResolvedValue(health('reachable')) };
