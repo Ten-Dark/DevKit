@@ -39,7 +39,7 @@ DevKit must not maintain three parallel direct lifecycle integrations as the lon
 MCPWorkers implements a named external client registry with hash-only token storage, route scopes and independent revocation. Provision the DevKit client from an interactive MCPWorkers Manager terminal:
 
 ```powershell
-npm --prefix platform/worker-manager run start -- client create --id devkit --label DevKit --secret-ref "Dev Secrets / MCPWorkers / DevKit" --scopes workers.read,workers.health,workers.lifecycle
+npm --prefix platform/worker-manager run start -- client create --id devkit --label DevKit --secret-ref "Dev Secrets/MCPWorkers/DevKit" --scopes workers.read,workers.health,workers.lifecycle
 ```
 
 The Manager generates the client token directly in KeePassXC and returns only non-secret metadata. It stores only the token hash. Manage/revoke with:
@@ -58,7 +58,7 @@ DevKit resolves the entry using its KeePassXC Secret Provider. On explicit Conne
 - `workers.lifecycle`: explicit start/stop/restart.
 - `workers.credentials`: read or replace only one Worker's per-Instance secret-reference mapping through `GET/PUT /v1/instances/{instanceId}/credentials`. It does not expose secret values, global credential references, generic Worker configuration writes or Manager root access.
 
-The existing `devkit` client remains scoped to read, health and lifecycle. The optional credential workflow uses a separate `devkit-credentials` client with the additional `workers.credentials` scope. Definition mutation, package operations, generic worker configuration, recovery and failover are not exposed by the DevKit client.
+The existing `devkit` client remains scoped to read, health and lifecycle. The optional credential workflow uses a separate `devkit-credentials` client with only `workers.read` and `workers.credentials`: read is required for the authenticated connection check, while `workers.credentials` grants only per-Instance credential-reference access. Definition mutation, package operations, generic worker configuration, recovery and failover are not exposed by either DevKit client.
 
 ### 3.3 Worker credential resolution
 
@@ -67,10 +67,10 @@ The optional upstream MCP credential workflow is limited to LocalMCP server envi
 Provision a separate scoped client from the same Manager data root:
 
 ```powershell
-npm --prefix platform/worker-manager run start -- client create --id devkit-credentials --label "DevKit credential setup" --secret-ref "Dev Secrets / MCPWorkers / DevKit Credential Setup" --scopes workers.read,workers.health,workers.lifecycle,workers.credentials
+npm --prefix platform/worker-manager run start -- client create --id devkit-credentials --label "DevKit credential setup" --secret-ref "Dev Secrets/MCPWorkers/DevKit Credential Setup" --scopes workers.read,workers.credentials
 ```
 
-The Manager creates the token in KeePassXC. Add/select that entry in DevKit and reconnect; the existing read/health/lifecycle client remains unchanged.
+The Manager creates or reuses the 64-character token in the exact KeePassXC entry. In DevKit, keep the main connection bound to the existing `DevKit` entry; connect `DevKit Credential Setup` only in the dedicated credential-client panel. The two connections are persisted independently (`mcpworkers-connection.json` and `mcpworkers-credentials-connection.json`). Credential reads/assignments use only the latter; normal read/health/lifecycle operations continue through `devkit`. Do not disconnect or replace the main client to provision the credential client.
 
 Credential values are resolved only when DevKit launched and still owns the Manager process. DevKit starts a session-scoped Windows named-pipe broker with a random capability. The Manager helper authenticates the actual pipe client PID, and DevKit independently verifies the Manager process identity before resolving an entry through KeePassXC in the Main Process. Only the LocalMCP upstream MCP-server credential target is accepted. Secret values travel over the local broker directly into the Worker start environment; they are not sent through API v1, persisted in Worker configuration, exposed to the Renderer or written to logs. Updated mappings take effect on the next Manager-controlled start or restart.
 

@@ -96,6 +96,10 @@ contextBridge.exposeInMainWorld('api', {
     connect: (reference: { providerId: string; reference: Record<string, unknown> }): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:connect', reference),
     unlock: (): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:unlock'),
     disconnect: (): Promise<boolean> => ipcRenderer.invoke('mcpworkers:disconnect'),
+    getCredentialClientStatus: (): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:getCredentialClientStatus'),
+    connectCredentialClient: (reference: { providerId: string; reference: Record<string, unknown> }): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:connectCredentialClient', reference),
+    unlockCredentialClient: (): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:unlockCredentialClient'),
+    disconnectCredentialClient: (): Promise<boolean> => ipcRenderer.invoke('mcpworkers:disconnectCredentialClient'),
     getSnapshot: (): Promise<McpWorkersSnapshot> => ipcRenderer.invoke('mcpworkers:getSnapshot'),
     checkHealth: (instanceId: string): Promise<unknown> => ipcRenderer.invoke('mcpworkers:checkHealth', instanceId),
     lifecycle: (instanceId: string, action: 'start' | 'stop' | 'restart'): Promise<unknown> => ipcRenderer.invoke('mcpworkers:lifecycle', instanceId, action),
@@ -218,6 +222,10 @@ declare global {
         connect: (reference: { providerId: string; reference: Record<string, unknown> }) => Promise<McpWorkersConnectionStatus>
         unlock: () => Promise<McpWorkersConnectionStatus>
         disconnect: () => Promise<boolean>
+        getCredentialClientStatus: () => Promise<McpWorkersConnectionStatus>
+        connectCredentialClient: (reference: { providerId: string; reference: Record<string, unknown> }) => Promise<McpWorkersConnectionStatus>
+        unlockCredentialClient: () => Promise<McpWorkersConnectionStatus>
+        disconnectCredentialClient: () => Promise<boolean>
         getSnapshot: () => Promise<McpWorkersSnapshot>
         checkHealth: (instanceId: string) => Promise<unknown>
         lifecycle: (instanceId: string, action: 'start' | 'stop' | 'restart') => Promise<unknown>
