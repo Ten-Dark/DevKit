@@ -67,7 +67,7 @@ Deliver the broader Inspector subsystem for service monitoring, deterministic va
 
 ### Stage 5 — Developer Workflow
 
-Add project/task/workflow orchestration, agent and Git integrations, build/release coordination and team-oriented capabilities. Integrate with established tools rather than replacing them prematurely.
+Add project/task/workflow orchestration, agent and Git integrations, build/release coordination, team-oriented capabilities and the planned Multi-AI orchestration integration. The target model keeps DevKit as the user-facing Control Plane, Multi-AI Aggregator as the Intelligence/Orchestration Plane, and MCPWorkers as the Worker/MCP Runtime Plane. See [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) and its [implementation plan](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md). Integrate with established tools rather than replacing them prematurely.
 
 ### Stage 6 — Distribution & Independence
 

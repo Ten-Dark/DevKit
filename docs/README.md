@@ -4,15 +4,18 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 ## Start here
 
-- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.2.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
+- [Project Guide](PROJECT_GUIDE.md) — first stop for agents: project map, implementation entry points, status board, documentation navigation and exploration rules.
+
+- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.3.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
 - [Product Vision](PRODUCT_VISION.md) — product definition, goals, non-goals, principles and UX direction.
+- [UX/UI Audit & Redesign](UX_UI_AUDIT.md) — current implemented-page inventory, confirmed findings, accepted first-slice changes and prioritized remaining backlog.
 - [Roadmap](ROADMAP.md) — delivery stages, priorities, status and stage-entry conditions.
 
 ## Architecture knowledge base
 
 - [Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md) — current platform layers, workspace ownership, lifecycle, security and portability boundaries.
 - [Architecture Decisions](architecture/ARCHITECTURE_DECISIONS.md) — accepted baseline decisions and their rationale.
-- [Formal ADRs](architecture/decisions/) — focused records for AI-agent control-plane and MCPWorkers-only local MCP runtime decisions.
+- [Formal ADRs](architecture/decisions/) — accepted AI-agent/control-plane and MCPWorkers runtime decisions, plus the proposed multi-AI orchestration ownership decision (ADR-0003).
 - [Service Intelligence](architecture/SERVICE_INTELLIGENCE.md) — service states, health/readiness, dependencies and orchestration.
 - [MCP & Skills Libraries](architecture/MCP_AND_SKILLS_LIBRARIES.md) — catalogue discovery, provenance, trust and activation boundaries.
 - [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) — Control Plane / Runtime Plane / Consumer Plane contracts and project Agent Profiles.
@@ -42,6 +45,7 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 ## Tools and templates
 
 - [XMind to Markdown](tools/xmind-to-markdown.md) — conversion behavior, limits and safety constraints.
+- [DevKit CLI](tools/DEVKIT_CLI.md) — terminal diagnostics, MCPWorkers storage validation, Runtime-state inspection and verification commands.
 - [ADR template](templates/ADR.md.template) — format for accepted architecture decisions.
 - [Agent instructions template](templates/AGENTS.md.template) — project-local agent instruction baseline.
 

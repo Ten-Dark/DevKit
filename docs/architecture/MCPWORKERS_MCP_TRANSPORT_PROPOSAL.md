@@ -173,3 +173,26 @@ Resources, prompts, arbitrary filesystem tools, remote access, and additional Co
 - Which CodeGraph package source, version, signature/checksum and Windows runtime prerequisites are accepted.
 - The minimum MCP methods and tool allowlist for the first pilot.
 - The dedicated project-root/index storage layout and index refresh policy.
+
+## 13. AI orchestrator client integration
+
+The first intended external tool consumer is the Multi-AI Aggregator, not the browser extension and not DevKit's renderer. Aggregator is a trusted local application component that will host a thin MCP client and tool dispatcher. It must connect through this MCPWorkers-owned transport; it must not spawn Worker processes or implement a second MCP server/runtime.
+
+The browser extension is only an adapter between a supported web-chat session and Aggregator. It must never receive the Manager root token, external-client token, raw Worker credentials or unrestricted local execution capability. Browser-originated messages and model-generated tool requests are untrusted input.
+
+The client integration contract must define:
+
+- Dedicated external-client identity and a least-privilege scope for MCP tool invocation, separate from existing Worker read/health/lifecycle scopes.
+- Project/profile binding and an allowlist of Worker Instances, capabilities and tools.
+- Standard MCP initialization, protocol negotiation, tool discovery and tool invocation over the selected transport.
+- Schema validation of tool arguments before invocation and independent Manager-side authorization on every request.
+- Bounded tool output and sanitized errors suitable for model context; secrets and raw process diagnostics must not be returned.
+- Request correlation across Aggregator task ID, tool-call ID, MCP request ID and Worker execution.
+- End-to-end timeout and cancellation semantics, including explicit reporting when cancellation cannot be confirmed.
+- No automatic replay when a call has an unknown outcome.
+
+The Aggregator owns model orchestration, synthesis, task iteration limits, approval UX/policy integration and feeding tool results back into the model context. MCPWorkers owns transport security, authorization enforcement, Worker selection constraints, forwarding, process lifecycle and cleanup. DevKit owns project-level configuration/approval intent and user-facing ecosystem status through supported APIs.
+
+A provider such as DeepSeek Free Chat may not expose native MCP or structured tool calling. In that case, the browser adapter and Aggregator must implement a controlled, tested tool-use loop. Do not treat the browser chat as an MCP host, and do not claim provider compatibility until an end-to-end acceptance test passes.
+
+This section extends the proposal's intended client model; it does not add any endpoint or capability to the current MCPWorkers API v1. The transport remains proposed until separately versioned, implemented and accepted.

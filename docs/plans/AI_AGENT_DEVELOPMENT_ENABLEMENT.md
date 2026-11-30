@@ -27,12 +27,14 @@ The implementation should be delivered as one useful vertical slice at a time. D
 | DAI-07 | P2 | Add Semgrep as an optional Security Review profile | DAI-04 | Security checks run on an explicit target scope; findings include evidence and are not treated as automatic proof of functional correctness |
 | DAI-08 | P3 | Run a Neural Memory pilot and decide adopt/defer/remove | DAI-03, DAI-05 | Precision, stale/conflicting recall, project isolation, export/deletion and measurable time/token impact are recorded |
 | DAI-09 | P2 | Add agent/client adapters and configuration export, including remote-client compatibility analysis | DAI-02, DAI-04 | Local agent works independently; each remote client declares actual transport and capability constraints; no insecure endpoint exposure |
+| DAI-10 | P1 | Implement Aggregator MCP client and bounded tool-use loop against the accepted MCPWorkers transport | DAI-01, DAI-02 | Aggregator discovers only approved tools, validates arguments, invokes a read-only pilot, handles cancellation/timeouts, returns bounded results to model context and records traceable evidence |
+| DAI-11 | P2 | Add DevKit's unified control/status integration for Multi-AI Aggregator and MCP orchestration | DAI-02, DAI-04, DAI-10 | DevKit configures project profiles and permissions and displays real Aggregator/runtime/task state through versioned APIs without duplicating provider orchestration or Worker runtime ownership |
 
 Priorities indicate product sequence, not permission to skip dependencies or current stage gates.
 
 ## Detailed work packages
 
-### DAI-01 — MCPWorkers transport contrac
+### DAI-01 — MCPWorkers transport contract
 
 - Inspect the public MCPWorkers API v1, Worker Contract, Manager adapter registry, and DevKit's existing scoped-client implementation.
 - Confirm the current external client permissions: read, health, and explicit lifecycle. Registry mutation, package installation, configuration mutation, and credential administration are not available to the current DevKit client scopes.
@@ -42,7 +44,7 @@ Priorities indicate product sequence, not permission to skip dependencies or cur
 - Define a narrow, versioned MCPWorkers-owned transport contract with project scoping, authentication, capability declarations, bounded resources, and sanitized diagnostics. Do not write to Manager private files or bypass its adapters.
 - Do not start/stop existing live Workers during read-only discovery or change their state as part of contract design.
 
-### DAI-02 — Agent Profile contrac
+### DAI-02 — Agent Profile contract
 
 Define a minimal versioned manifest. At minimum it should describe:
 
@@ -80,7 +82,7 @@ Deliver an end-to-end workflow for one project:
 8. Display actual health and tools, with sanitized diagnostics.
 9. Disable or remove without deleting unrelated worker/runtime data.
 
-### DAI-05 — CodeGraph pilo
+### DAI-05 — CodeGraph pilot
 
 - Select one representative large project with enough modules/dependencies to measure retrieval improvement.
 - Configure a project-local index and respect ignore/exclusion rules.

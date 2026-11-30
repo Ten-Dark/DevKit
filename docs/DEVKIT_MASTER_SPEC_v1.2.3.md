@@ -1,13 +1,13 @@
 # DevKit — Master Product & Architecture Specification
 
-**Canonical project brief:** v1.2.2\\
-**Last structural review:** 2026-11-28\\
+**Canonical project brief:** v1.2.3\\
+**Last structural review:** 2026-11-30\\
 **Status:** Active\\
-**Repository:** https://github.com/Ten-Dark/DevKi
+**Repository:** https://github.com/Ten-Dark/DevKit
 
 > This document is the compact entry point and cross-domain contract for the DevKit project. It defines the product identity, non-negotiable architecture boundaries, current accepted baseline and source-of-truth hierarchy. Detailed domain behavior belongs to the linked specialist documents; do not duplicate it here.
 
-## 1. How to use this documen
+## 1. How to use this document
 
 Use this document to understand DevKit as a whole and to identify the authoritative document for a specific question.
 
@@ -15,11 +15,12 @@ Use this document to understand DevKit as a whole and to identify the authoritat
 
 | Domain | Authoritative source |
 | --- | --- |
+| Agent/developer entry point, repository navigation and concise implementation status | [Project Guide](PROJECT_GUIDE.md) |
 | Product purpose, goals, non-goals and UX direction | [Product Vision](PRODUCT_VISION.md) |
 | Current stage sequence, priorities and delivery status | [Roadmap](ROADMAP.md) |
 | Logical architecture, ownership, runtime and platform boundaries | [Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md) |
 | Accepted baseline architecture decisions | [Architecture Decision Register](architecture/ARCHITECTURE_DECISIONS.md) |
-| Formal AI-agent/control-plane decisions | [ADR-0001](architecture/decisions/ADR-0001-devkit-agent-control-plane.md), [ADR-0002](architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md) |
+| Formal AI-agent/control-plane decisions | [ADR-0001](architecture/decisions/ADR-0001-devkit-agent-control-plane.md), [ADR-0002](architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md), [ADR-0003 — proposed](architecture/decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md) |
 | Service health, dependencies and orchestration | [Service Intelligence](architecture/SERVICE_INTELLIGENCE.md) |
 | MCP and Skills catalogue design | [MCP & Skills Libraries](architecture/MCP_AND_SKILLS_LIBRARIES.md) |
 | AI Agent Development Infrastructure | [Architecture](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) and [implementation plan](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md) |
@@ -60,7 +61,7 @@ The product principle is:
 
 > One workspace. All development infrastructure.
 
-## 3. Product contrac
+## 3. Product contract
 
 The complete product definition is maintained in [Product Vision](PRODUCT_VISION.md). The following boundaries are architectural constraints.
 
@@ -145,7 +146,7 @@ These are cross-project invariants. Specialist guides own the detailed procedure
 
 - **Karakeep:** connection/authentication status only. DevKit must not read, search, index, download, create, edit, archive, delete or synchronize bookmarks or attachments.
 - **Obsidian:** read-only local vault browsing and Markdown preview; no mutation of notes or settings.
-- **Multi-AI Aggregator:** launch-only desktop integration; its own application retains window and shutdown ownership.
+- **Multi-AI Aggregator:** currently a launch-oriented desktop integration; its own application retains window, provider-session and shutdown ownership. The target architecture may add a documented control/task integration, but DevKit must not duplicate its model orchestration or browser-provider implementation. See [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md).
 - **Chat2Agent:** retired from the active DevKit integration surface. See the [retirement record](architecture/CHAT2AGENT_RETIREMENT.md).
 - Other user projects and services remain independent unless a specific integration contract explicitly adopts them.
 
@@ -178,9 +179,15 @@ F-11 is a focused project-analysis vertical slice within Inspector, not a compet
 
 ## 7. AI Agent Development Infrastructure
 
-The target architecture is a provider-independent DevKit Control Plane, MCPWorkers Runtime Plane and AI-agent/IDE Consumer Plane. It is an approved product direction, but its complete capability set is not part of Stage 2 acceptance.
+The target architecture separates three specialist responsibilities: DevKit is the user-facing Control Plane; MCPWorkers owns Worker lifecycle and the planned local MCP data plane; Multi-AI Aggregator owns browser-connected AI providers and multi-model orchestration. AI clients (including supported browser chats) are entry points, not trusted local MCP runtimes. This is a proposed cross-project extension of the existing Control Plane / Runtime Plane / Consumer Plane model; it is not implemented or part of Stage 2 acceptance.
+
+The intended request path is browser chat → browser adapter → Multi-AI Aggregator (independent model analysis, critique and synthesis) → approved MCPWorkers transport → Manager-owned Worker → bounded result/review loop. DevKit supplies project profiles, configuration intent, approvals and visibility. The detailed contract is maintained in [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) and [MCPWorkers MCP Transport Proposal](architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md).
 
 Core rules:
+- Keep DevKit as the single user-facing control surface; do not move provider orchestration or Worker execution into DevKit.
+- Keep Multi-AI Aggregator as the AI orchestration owner; do not create a second model orchestration engine in DevKit.
+- Keep MCPWorkers as the only target local MCP runtime and future MCP tool data plane; do not create a parallel Gateway in DevKit or Aggregator.
+- Treat the Aggregator MCP client/tool loop and DevKit's deeper Aggregator control integration as planned until their own acceptance criteria pass.
 - Use project-scoped Agent Profiles to declare capability IDs, versions, client targets and logical secret references; never store resolved credentials in profiles.
 - Preserve MCPWorkers as the Worker lifecycle authority.
 - Do not assume a Worker control API provides MCP tool transport.
@@ -189,9 +196,11 @@ Core rules:
 - Use current source/tests, concise project instructions, accepted architecture and ADRs as primary context; optional AI memory is advisory.
 - Select tools by task need. Do not add overlapping code-indexing or memory systems without a measured gap.
 
+
+
 Detailed architecture, constraints and acceptance criteria: [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md). Sequenced work packages: [AI Agent Development Enablement plan](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md).
 
-## 8. Security, privacy and trus
+## 8. Security, privacy and trust
 
 - The renderer is unprivileged; privileged operations remain in the main process or narrowly scoped platform adapters.
 - IPC inputs, filesystem paths, process launch parameters and external URLs require validation at the privileged boundary.
@@ -293,3 +302,5 @@ Before adding a new document, first check whether its content belongs in an exis
 **Revision note — 2026-11-28:** Reorganized the canonical specification as a compact cross-domain brief. Product direction, roadmap, architecture contracts, operational procedures and stage evidence remain in their dedicated source documents. Removed duplicated roadmaps and stale execution instructions from the master brief; no product acceptance scope was changed.
 
 **Revision note — 2026-11-29:** Corrected the Stage 2 integration status and clarified autonomous implementation-agent delivery permissions. No product acceptance scope or runtime ownership contract was changed.
+
+**Revision note — 2026-11-30:** Added the Project Guide entry point and documented the proposed ownership split between DevKit, Multi-AI Aggregator, MCPWorkers and the browser adapter. Updated AI orchestration, MCP transport and delivery planning documents. The new cross-project architecture remains proposed; no runtime feature or product acceptance status was changed.

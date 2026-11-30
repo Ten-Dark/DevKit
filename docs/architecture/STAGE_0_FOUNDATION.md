@@ -23,7 +23,7 @@ The stage is accepted. Its outputs are:
 
 The current product definition is in [Product Vision](../PRODUCT_VISION.md), the current stage sequence is in [Roadmap](../ROADMAP.md), and the active architecture is in [Architecture Blueprint](ARCHITECTURE_BLUEPRINT.md).
 
-## 2. Baseline and migration contex
+## 2. Baseline and migration context
 
 The foundation was designed around the existing Electron desktop application and its established main/preload/renderer security boundary. The decision was to evolve the working application incrementally rather than replace its shell or introduce an always-running daemon before a validated requirement existed.
 
@@ -113,7 +113,7 @@ Stage 1 implementation and acceptance are documented in [Stage 1 — DevKit Runt
 
 This file is a historical stage acceptance record, not a competing architecture specification. For current instructions use:
 
-- [Master Product & Architecture Specification](../DEVKIT_MASTER_SPEC_v1.2.2.md)
+- [Master Product & Architecture Specification](../DEVKIT_MASTER_SPEC_v1.2.3.md)
 - [Product Vision](../PRODUCT_VISION.md)
 - [Roadmap](../ROADMAP.md)
 - [Architecture Blueprint](ARCHITECTURE_BLUEPRINT.md)
