@@ -155,3 +155,22 @@ The domain model and contracts should be platform-neutral. OS-specific operation
 ## 10. Architectural decision policy
 
 For each major capability, record the problem, considered options, decision, consequences and migration path in [Architecture Decisions](ARCHITECTURE_DECISIONS.md). Avoid deciding every future implementation detail up front. Promote a proposed abstraction to a required Core contract only when at least one real integration needs it and a second use case validates its generality, unless a security boundary requires earlier standardization.
+
+## 11. Cross-project AI orchestration boundaries
+
+The target ecosystem uses specialist ownership rather than duplicating features across applications:
+
+| System | Plane / role | Owns | Must not own |
+|---|---|---|---|
+| DevKit | Control Plane | User-facing workspace, project Agent Profiles, policy/approval intent, integration configuration, service/task visibility and lifecycle coordination through supported APIs | AI-provider sessions, multi-model reasoning engine, Worker process execution or a parallel MCP runtime |
+| Multi-AI Aggregator | Intelligence / Orchestration Plane | Browser-connected provider sessions, independent model requests, critique, synthesis, task orchestration and the agent-side MCP client/tool-use loop | Worker installation/process lifecycle, Manager credentials or a parallel MCP server runtime |
+| MCPWorkers | Runtime / MCP Data Plane | Worker Definitions/Instances, package/configuration/process lifecycle, health and the planned Manager-owned MCP transport/tool execution | AI reasoning, provider/browser sessions or project-facing orchestration UX |
+| Zen Extension | Browser Adapter | Browser-session registration and transport of supported chat requests/responses to the Aggregator | Local tool execution, MCP server hosting or privileged credentials |
+
+This is a target architecture, not a claim that the full end-to-end flow exists. The current DevKit → Multi-AI Aggregator integration is launch-oriented; Aggregator already has browser session dispatch, multi-model batch requests and a separate synthesis operation, but the inspected implementation does not yet contain the complete MCP client/tool loop. MCPWorkers Public API v1 remains a Worker control plane; its MCP data plane is specified separately in [MCPWorkers MCP Transport Proposal](MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md).
+
+The intended path is browser chat → Zen Extension → Aggregator → approved MCPWorkers MCP transport → Manager-owned Worker. DevKit configures the project profile and policy and presents state; it does not proxy each tool call. Browser content is untrusted input. The Aggregator validates structured tool requests and schemas, while MCPWorkers independently authenticates and authorizes every invocation.
+
+Do not create a second MCP Gateway in DevKit or Aggregator. The Aggregator may contain a thin MCP client and tool dispatcher; these are consumers of the MCPWorkers transport, not another runtime. A browser chat that lacks native MCP/tool support must use a controlled adapter/tool-use loop; never assume that the provider natively supports local MCP.
+
+The architecture and staged implementation are maintained in [AI Agent Development Infrastructure](AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md), [MCPWorkers MCP Transport Proposal](MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md) and [AI Agent Development Enablement](../plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md).

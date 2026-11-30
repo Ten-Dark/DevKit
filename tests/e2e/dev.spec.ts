@@ -39,7 +39,7 @@ test.describe('Dev Electron E2E', () => {
 
     try {
       const window = await electronApp.firstWindow()
-      await expect(window).toHaveTitle(/Dev Toolbox/)
+      await expect(window).toHaveTitle(/DevKit/)
       const apiAvailable = await window.evaluate(() => typeof window.api === 'object' && window.api !== null)
       expect(apiAvailable).toBe(true)
 

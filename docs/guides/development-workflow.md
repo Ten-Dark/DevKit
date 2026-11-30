@@ -130,6 +130,7 @@ A focused peer review is sufficient for ordinary low-risk changes. An auditor is
 - Do not merge pull requests, force-push, delete user data or perform destructive cleanup unless explicitly authorized.
 - Report what works, what was validated, known limitations, deferred P0/P1 issues and any user action still required.
 - Do not claim a task is integrated until the changes are actually merged into the intended branch.
+- **CI cost policy:** Do not enable, purchase, increase, or recommend paid GitHub Actions minutes/spending limits for this project. Prefer local validation and, when practical, self-hosted runners or another no-cost CI path. A GitHub Actions billing/quota block is an external infrastructure limitation, not a reason to stop implementation or pressure the user to pay. If a PR depends on unavailable paid runners and cannot be validated through an approved no-cost path, document the evidence, close the PR when appropriate, preserve the branch and commits, and continue independent work. Never repeatedly retry blocked jobs or ask the user to fund GitHub Actions.
 
 ### Agent autonomy, Git and CI constraints
 

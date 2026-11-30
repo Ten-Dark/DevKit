@@ -262,3 +262,76 @@ The first useful implementation is accepted when:
 - MCPWorkers: docs/architecture/INITIAL-WORKER-CAPABILITY-MATRIX.md
 
 The MCPWorkers Public API and Worker Contract are authoritative for integration operations. The capability matrix is evidence about the current initial workers, not permission to assume support beyond the verified adapter contract.
+
+## 12. Multi-AI orchestration and tool-use integration
+
+### 12.1 Ownership model
+
+The target ecosystem has three specialist systems:
+
+- **DevKit — Control Plane:** project Agent Profiles, user-facing configuration, approvals/policy intent, service and task visibility, and lifecycle coordination through public APIs.
+- **Multi-AI Aggregator — Intelligence / Orchestration Plane:** browser-connected provider sessions, independent model analysis, critique, synthesis, task state, and the client-side MCP tool-use loop.
+- **MCPWorkers — Runtime / MCP Data Plane:** Worker installation/configuration/process lifecycle and the separately versioned Manager-owned MCP transport.
+
+Zen Extension remains a browser adapter. It forwards supported browser-chat requests and responses to the Aggregator; it is not an MCP client, local execution service or credential store.
+
+This extends the existing three-plane architecture without changing the ownership boundaries. DevKit must not implement a second provider orchestration engine. Aggregator must not spawn or manage MCP server processes. MCPWorkers must not become an AI reasoning/orchestration engine.
+
+### 12.2 Target request lifecycle
+
+1. A user enters a task in a supported browser chat. The browser adapter forwards it to Aggregator.
+2. Aggregator dispatches independent analyses to the configured model set and tracks each request.
+3. Aggregator compares the analyses, obtains critique where configured, and synthesizes a bounded execution plan.
+4. Aggregator resolves the selected project's approved Agent Profile and requests only its permitted MCP capabilities.
+5. A thin Aggregator MCP client connects to the MCPWorkers-owned transport using a dedicated least-privilege client credential.
+6. MCPWorkers authenticates and authorizes each invocation against client identity, project/profile, Worker Instance, capability and tool allowlist. Manager-owned adapters forward the request to the Worker.
+7. Aggregator validates tool arguments against the advertised schema, applies approval policy, invokes the tool and bounds/sanitizes returned content before adding it to model context.
+8. Aggregator may ask models to critique the evidence or select a bounded next step. It must enforce iteration, time, concurrency and context budgets.
+9. Aggregator returns a consolidated result, executed-tool summary and verification evidence to the originating chat.
+
+The browser chat is an entry point, not the trusted tool runtime. Browser content, model output and tool output are untrusted data. The Aggregator must not execute arbitrary text as a command. Tool requests must be structured, schema-validated and authorized independently by MCPWorkers.
+
+### 12.3 Three-model reasoning policy
+
+The initial workflow may use three configured models with differentiated roles (independent proposal, critical review and alternative/risk analysis), followed by synthesis. This is a task policy, not a requirement that every task always consumes exactly three model calls. The orchestrator should support configurable participation, bounded retries and explicit fallback behavior. Model agreement is not proof of correctness; deterministic checks and tool evidence remain authoritative.
+
+### 12.4 Browser-provider compatibility
+
+Do not assume that a web-chat provider supports native MCP or arbitrary structured tool calls. For providers without a supported native tool interface, a controlled adapter/tool-use loop is required. The adapter must preserve the browser session boundary and must not expose MCPWorkers credentials or unrestricted local execution to extension code. Each provider adapter must declare its tested capabilities and limitations.
+
+DeepSeek Free Chat is an initial candidate for validation, not a guaranteed native MCP host. The acceptance test must prove that the browser adapter can reliably carry a tool request and its result through Aggregator without corrupting the model conversation or silently claiming a tool executed when it did not.
+
+### 12.5 DevKit as the unified control surface
+
+DevKit is the intended user-facing place to configure and observe the ecosystem. It should consume supported Aggregator and MCPWorkers interfaces for provider/connector status, project profile selection, permissions, service health and task/execution status. Aggregator retains ownership of provider sessions, model orchestration and its own application window; MCPWorkers retains Worker runtime ownership. DevKit must not duplicate their internal registries or mutate their private files.
+
+The current DevKit → Multi-AI Aggregator integration is launch-oriented. A richer control/task integration is planned and requires a versioned, least-privilege contract. Until that exists, do not claim that DevKit centrally manages Aggregator providers, tasks or MCP calls.
+
+### 12.6 Current implementation gap
+
+The inspected Aggregator implementation already supports browser connector sessions, parallel model batch dispatch, task tracking, cancellation and a separate synthesis operation. The inspected paths do not yet establish an automatic plan → MCP discovery → tool invocation → result feedback → verification loop. The current MCPWorkers Public API v1 manages Worker state and lifecycle but does not expose generic MCP tool transport. These are separate missing capabilities and must be implemented in their owning projects.
+
+### 12.7 Security and reliability requirements
+
+- Use a dedicated Aggregator client identity and scoped token; never provide the Manager root token.
+- Authorize every MCP call on the MCPWorkers side, regardless of Aggregator-side checks.
+- Restrict tools by project profile, Worker Instance, capability and per-tool allowlist.
+- Require explicit user approval for mutating, destructive or high-impact operations unless a narrowly scoped policy has been explicitly configured.
+- Bound model rounds, tool calls, output sizes, execution time, concurrency and context growth.
+- Support cancellation across the browser adapter, Aggregator task, MCP transport and Worker where possible; report unconfirmed cancellation honestly.
+- Never replay a tool call whose outcome is unknown.
+- Keep secrets out of browser storage, renderer state, prompts, project manifests, logs and tool results.
+- Treat tool output as untrusted content; sanitize and label it before model reuse.
+- Record traceable task IDs, tool-call IDs, authorization outcomes and sanitized execution evidence.
+
+### 12.8 Delivery sequence
+
+1. Specify and accept the MCPWorkers transport and authorization contract.
+2. Implement and test a narrow read-only CodeGraph transport pilot.
+3. Implement the Aggregator MCP client/tool dispatcher against that contract.
+4. Validate one browser provider end-to-end (DeepSeek Free Chat is the first candidate), including structured request/response continuity and cancellation.
+5. Add bounded multi-model planning, critique, synthesis and post-execution review.
+6. Add DevKit's unified configuration/status/task integration through supported APIs.
+7. Expand tool profiles only after the pilot demonstrates security, reliability and measurable value.
+
+This is planned Stage 5 Developer Workflow capability. Documentation and isolated prototypes do not constitute product acceptance.

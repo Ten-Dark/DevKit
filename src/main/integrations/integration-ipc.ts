@@ -67,15 +67,17 @@ export function registerLocalIntegrationHandlers(
 
 export interface McpWorkersHandlerOptions {
   promptForPassword?: () => Promise<string>;
+  credentialClient: McpWorkersClient;
   managerRuntime?: McpWorkersManagerRuntime;
   managerConfig?: McpWorkersManagerRuntimeConfigStore;
 }
 
 export function registerMcpWorkersHandlers(
   client: McpWorkersClient,
-  options: McpWorkersHandlerOptions = {},
+  options: McpWorkersHandlerOptions,
 ): void {
   const promptForPassword = options.promptForPassword ?? promptForSecureConsolePassword;
+  const credentialClient = options.credentialClient;
 
   registerTrustedRuntimeIpcHandler('mcpworkers:getHealth', async () => client.getHealth())
   registerTrustedRuntimeIpcHandler('mcpworkers:listKeePassEntries', async (_event, databasePath: unknown) => {
@@ -137,10 +139,19 @@ export function registerMcpWorkersHandlers(
     return client.unlock(password)
   })
   registerTrustedRuntimeIpcHandler('mcpworkers:disconnect', async () => client.disconnect())
+  registerTrustedRuntimeIpcHandler('mcpworkers:getCredentialClientStatus', async () => credentialClient.getConnectionStatus())
+  registerTrustedRuntimeIpcHandler('mcpworkers:connectCredentialClient', async (_event, reference: unknown) => {
+    return credentialClient.connect(reference)
+  })
+  registerTrustedRuntimeIpcHandler('mcpworkers:unlockCredentialClient', async () => {
+    const password = await promptForPassword()
+    return credentialClient.unlock(password)
+  })
+  registerTrustedRuntimeIpcHandler('mcpworkers:disconnectCredentialClient', async () => credentialClient.disconnect())
   registerTrustedRuntimeIpcHandler('mcpworkers:getSnapshot', async () => client.getSnapshot())
   registerTrustedRuntimeIpcHandler('mcpworkers:getInstanceCredentials', async (_event, instanceId: unknown) => {
     if (typeof instanceId !== 'string') throw new Error('MCPWorkers Instance ID is required.')
-    return client.getInstanceCredentials(instanceId)
+    return credentialClient.getInstanceCredentials(instanceId)
   })
   registerTrustedRuntimeIpcHandler('mcpworkers:assignInstanceCredentials', async (_event, instanceId: unknown, revision: unknown, references: unknown) => {
     if (typeof instanceId !== 'string' || typeof revision !== 'number' || !references
@@ -148,7 +159,7 @@ export function registerMcpWorkersHandlers(
       || !Object.values(references).every((value) => typeof value === 'string')) {
       throw new Error('A valid Worker Instance, revision and KeePassXC reference map are required.')
     }
-    return client.assignInstanceCredentials(instanceId, revision, references as Record<string, string>)
+    return credentialClient.assignInstanceCredentials(instanceId, revision, references as Record<string, string>)
   })
   registerTrustedRuntimeIpcHandler('mcpworkers:checkHealth', async (_event, instanceId: unknown) => {
     if (typeof instanceId !== 'string') throw new Error('MCPWorkers Instance ID is required.')

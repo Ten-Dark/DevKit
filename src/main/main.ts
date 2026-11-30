@@ -50,6 +50,7 @@ if (!hasSingleInstanceLock) {
   let keepassxcProvider: KeePassXCProvider | undefined
   let ensureKeePassXCUnlocked: (() => Promise<void>) | undefined
   let mcpWorkersClient: McpWorkersClient | undefined
+  let mcpWorkersCredentialClient: McpWorkersClient | undefined
   let mcpWorkersManagerRuntime: McpWorkersManagerRuntime | undefined
   let mcpWorkersManagerConfig: McpWorkersManagerRuntimeConfigStore | undefined
   let allowQuitAfterMcpCleanup = false
@@ -119,6 +120,10 @@ if (!hasSingleInstanceLock) {
       mcpWorkersClient = new McpWorkersClient({
         secretProviders,
         storePath: path.join(app.getPath('userData'), 'mcpworkers-connection.json'),
+      })
+      mcpWorkersCredentialClient = new McpWorkersClient({
+        secretProviders,
+        storePath: path.join(app.getPath('userData'), 'mcpworkers-credentials-connection.json'),
       })
       mcpWorkersManagerConfig = new McpWorkersManagerRuntimeConfigStore(
         path.join(app.getPath('userData'), 'mcpworkers-manager-runtime.json'),
@@ -204,6 +209,7 @@ if (!hasSingleInstanceLock) {
         throw new Error('The registered MCPWorkers Manager service uses an incompatible Runtime adapter.')
       }
       registerMcpWorkersHandlers(mcpWorkersClient, {
+        credentialClient: mcpWorkersCredentialClient,
         managerRuntime: mcpWorkersManagerRuntime,
         managerConfig: mcpWorkersManagerConfig,
       })

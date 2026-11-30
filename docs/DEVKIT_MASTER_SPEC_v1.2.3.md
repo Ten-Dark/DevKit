@@ -1,9 +1,9 @@
 # DevKit — Master Product & Architecture Specification
 
-- **Canonical project brief:** v1.2.3
-- **Last structural review:** 2026-11-29
-- **Status:** Active
-- **Repository:** https://github.com/Ten-Dark/DevKit
+**Canonical project brief:** v1.2.3\\
+**Last structural review:** 2026-11-30\\
+**Status:** Active\\
+**Repository:** https://github.com/Ten-Dark/DevKit
 
 > This document is the compact entry point and cross-domain contract for the DevKit project. It defines the product identity, non-negotiable architecture boundaries, current accepted baseline and source-of-truth hierarchy. Detailed domain behavior belongs to the linked specialist documents; do not duplicate it here.
 
@@ -15,11 +15,12 @@ Use this document to understand DevKit as a whole and to identify the authoritat
 
 | Domain | Authoritative source |
 | --- | --- |
+| Agent/developer entry point, repository navigation and concise implementation status | [Project Guide](PROJECT_GUIDE.md) |
 | Product purpose, goals, non-goals and UX direction | [Product Vision](PRODUCT_VISION.md) |
 | Current stage sequence, priorities and delivery status | [Roadmap](ROADMAP.md) |
 | Logical architecture, ownership, runtime and platform boundaries | [Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md) |
 | Accepted baseline architecture decisions | [Architecture Decision Register](architecture/ARCHITECTURE_DECISIONS.md) |
-| Formal AI-agent/control-plane decisions | [ADR-0001](architecture/decisions/ADR-0001-devkit-agent-control-plane.md), [ADR-0002](architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md) |
+| Formal AI-agent/control-plane decisions | [ADR-0001](architecture/decisions/ADR-0001-devkit-agent-control-plane.md), [ADR-0002](architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md), [ADR-0003 — proposed](architecture/decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md) |
 | Service health, dependencies and orchestration | [Service Intelligence](architecture/SERVICE_INTELLIGENCE.md) |
 | MCP and Skills catalogue design | [MCP & Skills Libraries](architecture/MCP_AND_SKILLS_LIBRARIES.md) |
 | AI Agent Development Infrastructure | [Architecture](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) and [implementation plan](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md) |
@@ -145,7 +146,7 @@ These are cross-project invariants. Specialist guides own the detailed procedure
 
 - **Karakeep:** connection/authentication status only. DevKit must not read, search, index, download, create, edit, archive, delete or synchronize bookmarks or attachments.
 - **Obsidian:** read-only local vault browsing and Markdown preview; no mutation of notes or settings.
-- **Multi-AI Aggregator:** launch-only desktop integration; its own application retains window and shutdown ownership.
+- **Multi-AI Aggregator:** currently a launch-oriented desktop integration; its own application retains window, provider-session and shutdown ownership. The target architecture may add a documented control/task integration, but DevKit must not duplicate its model orchestration or browser-provider implementation. See [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md).
 - **Chat2Agent:** retired from the active DevKit integration surface. See the [retirement record](architecture/CHAT2AGENT_RETIREMENT.md).
 - Other user projects and services remain independent unless a specific integration contract explicitly adopts them.
 
@@ -178,9 +179,15 @@ F-11 is a focused project-analysis vertical slice within Inspector, not a compet
 
 ## 7. AI Agent Development Infrastructure
 
-The target architecture is a provider-independent DevKit Control Plane, MCPWorkers Runtime Plane and AI-agent/IDE Consumer Plane. It is an approved product direction, but its complete capability set is not part of Stage 2 acceptance.
+The target architecture separates three specialist responsibilities: DevKit is the user-facing Control Plane; MCPWorkers owns Worker lifecycle and the planned local MCP data plane; Multi-AI Aggregator owns browser-connected AI providers and multi-model orchestration. AI clients (including supported browser chats) are entry points, not trusted local MCP runtimes. This is a proposed cross-project extension of the existing Control Plane / Runtime Plane / Consumer Plane model; it is not implemented or part of Stage 2 acceptance.
+
+The intended request path is browser chat → browser adapter → Multi-AI Aggregator (independent model analysis, critique and synthesis) → approved MCPWorkers transport → Manager-owned Worker → bounded result/review loop. DevKit supplies project profiles, configuration intent, approvals and visibility. The detailed contract is maintained in [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) and [MCPWorkers MCP Transport Proposal](architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md).
 
 Core rules:
+- Keep DevKit as the single user-facing control surface; do not move provider orchestration or Worker execution into DevKit.
+- Keep Multi-AI Aggregator as the AI orchestration owner; do not create a second model orchestration engine in DevKit.
+- Keep MCPWorkers as the only target local MCP runtime and future MCP tool data plane; do not create a parallel Gateway in DevKit or Aggregator.
+- Treat the Aggregator MCP client/tool loop and DevKit's deeper Aggregator control integration as planned until their own acceptance criteria pass.
 - Use project-scoped Agent Profiles to declare capability IDs, versions, client targets and logical secret references; never store resolved credentials in profiles.
 - Preserve MCPWorkers as the Worker lifecycle authority.
 - Do not assume a Worker control API provides MCP tool transport.
@@ -188,6 +195,8 @@ Core rules:
 - Default to a single-agent, change-scoped workflow. Subagent swarms are optional, not foundational.
 - Use current source/tests, concise project instructions, accepted architecture and ADRs as primary context; optional AI memory is advisory.
 - Select tools by task need. Do not add overlapping code-indexing or memory systems without a measured gap.
+
+
 
 Detailed architecture, constraints and acceptance criteria: [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md). Sequenced work packages: [AI Agent Development Enablement plan](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md).
 
@@ -228,9 +237,9 @@ MVP accepted on Windows 11 x64 and integrated into main. Remaining cross-platfor
 
 ### Stage 2 — Unified Workspace
 
-Implementation, technical acceptance and final pre-integration audit are complete on Windows 11 x64. **Integrated into `main` on 2026-11-28 through PR #14 (commit `40ac0b402e947e0acf25a354bef6d1de7846a520`).**
+Implementation and technical acceptance are complete on Windows 11 x64. Stage 2 was integrated into `main` on 2026-11-28 through PR #14 (commit `40ac0b402e947e0acf25a354bef6d1de7846a520`).
 
-Pre-integration verified acceptance snapshot (2026-11-28):
+Verified acceptance snapshot (2026-11-28):
 - 549/549 tests across 54 files; TypeScript and ESLint clean.
 - Development Electron E2E: 4/4.
 - Packaged Electron E2E: 6/6.
@@ -243,7 +252,7 @@ Pre-integration verified acceptance snapshot (2026-11-28):
 
 Known non-blocking limits include Windows 11 x64-only acceptance, unsigned local NSIS build (no signing certificate), no formal WCAG conformance audit, and broader Vault/agent/team workflows outside Stage 2.
 
-The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/STAGE_2_UNIFIED_WORKSPACE.md). Stage 2 is integrated into `main`; the acceptance snapshot above records the evidence for the accepted Windows 11 x64 baseline. Report later CI or packaging failures separately rather than retroactively conflating them with the Stage 2 acceptance evidence.
+The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/STAGE_2_UNIFIED_WORKSPACE.md). Stage 2 is integrated into `main`; the acceptance snapshot above remains scoped to Windows 11 x64.
 
 ## 11. Delivery and development policy
 
@@ -252,10 +261,9 @@ The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/S
 - Run focused tests during implementation. Run comprehensive stage audits at meaningful acceptance boundaries, not after every small task.
 - Address critical security, data-loss, contract-breaking and integration-blocking defects immediately.
 - Keep proposals distinct from accepted contracts and implementation status.
-- Use conventional commits and stage only task-related files; preserve unrelated user changes.
-- Agents may commit, push, and open, update or close PRs for bounded tasks when consistent with the user's standing instructions.
-- Do not merge PRs, force-push, delete user data, or perform destructive cleanup without explicit authorization.
-- Do not enable, purchase, or increase paid GitHub Actions usage or spending limits. Prefer local validation and free/self-hosted CI. A billing/quota block is an infrastructure constraint, not a reason to stop independent product work.
+- Use Conventional Commits. Stage only task-related changes; preserve unrelated user changes.
+- Agents may commit and push scoped completed work and open, update or close pull requests without additional confirmation when relevant validation passes.
+- Do not merge pull requests, force-push, delete user data or perform destructive cleanup unless explicitly authorized.
 - Do not claim a capability is implemented because it appears in a roadmap or proposal.
 
 Operational commands and environment setup: [Development Guide](guides/development.md). Release validation and publication controls: [Release Guide](guides/releasing.md).
@@ -293,4 +301,6 @@ Before adding a new document, first check whether its content belongs in an exis
 
 **Revision note — 2026-11-28:** Reorganized the canonical specification as a compact cross-domain brief. Product direction, roadmap, architecture contracts, operational procedures and stage evidence remain in their dedicated source documents. Removed duplicated roadmaps and stale execution instructions from the master brief; no product acceptance scope was changed.
 
-**Revision note — 2026-11-29:** Corrected the Stage 2 integration status and its accepted baseline reference, aligned agent Git/CI operating constraints with the current workflow, and advanced the canonical brief to v1.2.3.
+**Revision note — 2026-11-29:** Corrected the Stage 2 integration status and clarified autonomous implementation-agent delivery permissions. No product acceptance scope or runtime ownership contract was changed.
+
+**Revision note — 2026-11-30:** Added the Project Guide entry point and documented the proposed ownership split between DevKit, Multi-AI Aggregator, MCPWorkers and the browser adapter. Updated AI orchestration, MCP transport and delivery planning documents. The new cross-project architecture remains proposed; no runtime feature or product acceptance status was changed.

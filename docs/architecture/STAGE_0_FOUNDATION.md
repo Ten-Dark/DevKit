@@ -23,7 +23,7 @@ The stage is accepted. Its outputs are:
 
 The current product definition is in [Product Vision](../PRODUCT_VISION.md), the current stage sequence is in [Roadmap](../ROADMAP.md), and the active architecture is in [Architecture Blueprint](ARCHITECTURE_BLUEPRINT.md).
 
-## 2. Baseline and migration contex
+## 2. Baseline and migration context
 
 The foundation was designed around the existing Electron desktop application and its established main/preload/renderer security boundary. The decision was to evolve the working application incrementally rather than replace its shell or introduce an always-running daemon before a validated requirement existed.
 

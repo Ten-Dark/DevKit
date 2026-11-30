@@ -66,7 +66,7 @@ test('NSIS-installed DevKit starts and gracefully shuts down MCPWorkers using a 
     })
 
     const window = await electronApp.firstWindow()
-    await expect(window).toHaveTitle(/Dev Toolbox/)
+    await expect(window).toHaveTitle(/DevKit/)
     await expect.poll(async () => window.evaluate(async () => (
       (await window.api.mcpWorkers.getManagerRuntimeStatus()).runtime.state
     )), { timeout: 30_000 }).toBe('managed')
