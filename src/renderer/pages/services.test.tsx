@@ -13,7 +13,7 @@ const service = {
   platforms: ['win32'],
   dependencies: [],
   config: {
-    executablePath: 'C:\\Tools\r\node.exe',
+    executablePath: 'C:/Tools/node.exe',
     workingDirectory: 'C:\\Projects\\api',
     args: ['server.js'],
   },
@@ -323,7 +323,7 @@ describe('Services page', () => {
     const command = await screen.findByText(/MCPWORKERS_DATA_ROOT/)
     expect(command.textContent).toContain("Sondr''s Store")
     expect(command.textContent).toContain('finally')
-    expect(command.textContent).toContain('--secret-ref "Dev Secrets/MCPWorkers/DevKit Credential Setup"')
+    expect(command.textContent).toContain('--secret-ref "Dev Secrets / MCPWorkers / DevKit Credential Setup"')
     expect(command.textContent).toContain('--scopes workers.read,workers.credentials')
     fireEvent.click(screen.getByRole('button', { name: 'Copy command' }))
     await waitFor(() => expect(window.api.copyToClipboard).toHaveBeenCalledWith(command.textContent))
@@ -428,7 +428,7 @@ describe('Services page', () => {
     expect(screen.getByText(/forcefully terminates the managed process and every process contained in its Job Object/)).toBeTruthy()
 
     fireEvent.change(screen.getByPlaceholderText('Local API'), { target: { value: 'Local API' } })
-    fireEvent.change(screen.getByPlaceholderText('C:\\Program Files\\...'), { target: { value: 'C:\\Tools\r\node.exe' } })
+    fireEvent.change(screen.getByPlaceholderText('C:\\Program Files\\...'), { target: { value: 'C:/Tools/node.exe' } })
     fireEvent.change(screen.getByPlaceholderText('C:\\Projects\\service'), { target: { value: 'C:\\Projects\\api' } })
     fireEvent.change(screen.getAllByRole('textbox').find((element) => element.tagName === 'TEXTAREA')!, { target: { value: 'server.js\n--port\n4317' } })
     fireEvent.change(screen.getByPlaceholderText('http://127.0.0.1:4317/health'), { target: { value: 'http://127.0.0.1:4317/health' } })
@@ -443,7 +443,7 @@ describe('Services page', () => {
       adapterId: 'process.local',
       owner: { kind: 'managed', resourceId: 'local-api' },
       config: {
-        executablePath: 'C:\\Tools\r\node.exe',
+        executablePath: 'C:/Tools/node.exe',
         workingDirectory: 'C:\\Projects\\api',
         args: ['server.js', '--port', '4317'],
       },

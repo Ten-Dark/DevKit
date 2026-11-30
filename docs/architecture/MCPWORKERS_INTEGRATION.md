@@ -39,7 +39,7 @@ DevKit must not maintain three parallel direct lifecycle integrations as the lon
 MCPWorkers implements a named external client registry with hash-only token storage, route scopes and independent revocation. Provision the DevKit client from an interactive MCPWorkers Manager terminal:
 
 ```powershell
-npm --prefix platform/worker-manager run start -- client create --id devkit --label DevKit --secret-ref "Dev Secrets/MCPWorkers/DevKit" --scopes workers.read,workers.health,workers.lifecycle
+npm --prefix platform/worker-manager run start -- client create --id devkit --label DevKit --secret-ref "Dev Secrets / MCPWorkers / DevKit" --scopes workers.read,workers.health,workers.lifecycle
 ```
 
 The Manager generates the client token directly in KeePassXC and returns only non-secret metadata. It stores only the token hash. Manage/revoke with:
@@ -67,7 +67,7 @@ The optional upstream MCP credential workflow is limited to LocalMCP server envi
 Provision a separate scoped client from the same Manager data root:
 
 ```powershell
-npm --prefix platform/worker-manager run start -- client create --id devkit-credentials --label "DevKit credential setup" --secret-ref "Dev Secrets/MCPWorkers/DevKit Credential Setup" --scopes workers.read,workers.credentials
+npm --prefix platform/worker-manager run start -- client create --id devkit-credentials --label "DevKit credential setup" --secret-ref "Dev Secrets / MCPWorkers / DevKit Credential Setup" --scopes workers.read,workers.credentials
 ```
 
 The Manager creates or reuses the 64-character token in the exact KeePassXC entry. In DevKit, keep the main connection bound to the existing `DevKit` entry; connect `DevKit Credential Setup` only in the dedicated credential-client panel. The two connections are persisted independently (`mcpworkers-connection.json` and `mcpworkers-credentials-connection.json`). Credential reads/assignments use only the latter; normal read/health/lifecycle operations continue through `devkit`. Do not disconnect or replace the main client to provision the credential client.

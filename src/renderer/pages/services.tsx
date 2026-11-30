@@ -99,7 +99,7 @@ export default function ServicesPage() {
   const [mcpWorkersCredentialClientStatus, setMcpWorkersCredentialClientStatus] = useState<McpWorkersConnectionStatus | null>(null)
   const [mcpWorkersCredentialEntryPath, setMcpWorkersCredentialEntryPath] = useState('')
   const mcpWorkersCredentialScopeCommand = mcpWorkersRuntimeStatus?.dataRoot
-    ? `$previousMcpWorkersDataRoot = $env:MCPWORKERS_DATA_ROOT; try { $env:MCPWORKERS_DATA_ROOT = '${mcpWorkersRuntimeStatus.dataRoot.replace(/'/g, "''")}'; npm start -- client create --id devkit-credentials --label "DevKit credential setup" --secret-ref "Dev Secrets/MCPWorkers/DevKit Credential Setup" --scopes workers.read,workers.credentials } finally { if ($null -eq $previousMcpWorkersDataRoot) { Remove-Item Env:MCPWORKERS_DATA_ROOT -ErrorAction SilentlyContinue } else { $env:MCPWORKERS_DATA_ROOT = $previousMcpWorkersDataRoot } }`
+    ? `$previousMcpWorkersDataRoot = $env:MCPWORKERS_DATA_ROOT; try { $env:MCPWORKERS_DATA_ROOT = '${mcpWorkersRuntimeStatus.dataRoot.replace(/'/g, "''")}'; npm start -- client create --id devkit-credentials --label "DevKit credential setup" --secret-ref "Dev Secrets / MCPWorkers / DevKit Credential Setup" --scopes workers.read,workers.credentials } finally { if ($null -eq $previousMcpWorkersDataRoot) { Remove-Item Env:MCPWORKERS_DATA_ROOT -ErrorAction SilentlyContinue } else { $env:MCPWORKERS_DATA_ROOT = $previousMcpWorkersDataRoot } }`
     : null
 
   const [loading, setLoading] = useState(true)
