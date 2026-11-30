@@ -91,7 +91,7 @@ test.describe('Packaged Electron E2E', () => {
 
     try {
       const window = await electronApp.firstWindow()
-      await expect(window).toHaveTitle(/Dev Toolbox/)
+      await expect(window).toHaveTitle(/DevKit/)
       await expect.poll(async () => window.evaluate(async () => {
         const status = await window.api.mcpWorkers.getManagerRuntimeStatus()
         return status.runtime.state
@@ -148,7 +148,7 @@ test.describe('Packaged Electron E2E', () => {
       const window = await electronApp.firstWindow()
 
       // Verify the window opened
-      await expect(window).toHaveTitle(/Dev Toolbox/)
+      await expect(window).toHaveTitle(/DevKit/)
 
       // Verify window.api is exposed via Preload
       const apiAvailable = await window.evaluate(() => {

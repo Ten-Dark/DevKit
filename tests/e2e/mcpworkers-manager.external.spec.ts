@@ -22,7 +22,7 @@ test('attaches to an external MCPWorkers Manager without claiming or stopping it
 
   try {
     const window = await app.firstWindow();
-    await expect(window).toHaveTitle(/Dev Toolbox/);
+    await expect(window).toHaveTitle(/DevKit/);
     await window.getByRole('button', { name: 'Services', exact: true }).click();
 
     await expect(window.getByText(/Runtime ownership: External — attached/)).toBeVisible({ timeout: 15_000 });
