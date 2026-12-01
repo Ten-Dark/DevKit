@@ -240,10 +240,8 @@ test.describe('Dev Electron E2E', () => {
 
       await window.getByRole('button', { name: 'Connect / Launch Manager' }).click()
       await expect(window.getByRole('button', { name: 'Connect / Launch Manager' })).toBeEnabled({ timeout: 45_000 })
-      await expect.poll(async () => {
-        const status = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())
-        return status.runtime.state
-      }, { timeout: 10_000 }).toBe('managed')
+      const runtimeStatus = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())
+      expect(runtimeStatus.runtime.state, runtimeStatus.runtime.detail).toBe('managed')
       await expect(window.getByText(/Runtime ownership: Managed by DevKit/)).toBeVisible()
       await expect(window.getByText('API v1 reachable')).toBeVisible()
     } finally {

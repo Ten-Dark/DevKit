@@ -76,11 +76,8 @@ test('NSIS-installed DevKit starts and gracefully shuts down MCPWorkers using a 
     await expect(window.getByRole('heading', { name: 'Services', exact: true })).toBeVisible()
     await window.getByRole('button', { name: 'Connect / Launch Manager' }).click()
     await expect(window.getByRole('button', { name: 'Connect / Launch Manager' })).toBeEnabled({ timeout: 45_000 })
-    await expect.poll(async () => window.evaluate(async () => (
-      (await window.api.mcpWorkers.getManagerRuntimeStatus()).runtime.state
-    )), { timeout: 10_000 }).toBe('managed')
-
     const runtimeStatus = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())
+    expect(runtimeStatus.runtime.state, runtimeStatus.runtime.detail).toBe('managed')
     expect(runtimeStatus.runtime).toMatchObject({ state: 'managed', ownership: 'devkit' })
     expect(runtimeStatus.dataRoot).toBe(dataRoot)
     managerPid = runtimeStatus.runtime.pid
