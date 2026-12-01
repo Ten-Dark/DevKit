@@ -197,6 +197,9 @@ if (!hasSingleInstanceLock) {
             env: {
               ELECTRON_RUN_AS_NODE: '1',
               MCPWORKERS_DATA_ROOT: path.resolve(dataRoot),
+              ...(process.env.MCPWORKERS_DAEMON_LOCK_PORT !== undefined
+                ? { MCPWORKERS_DAEMON_LOCK_PORT: process.env.MCPWORKERS_DAEMON_LOCK_PORT }
+                : {}),
             },
           }
         },

@@ -14,6 +14,7 @@ const launchSpec: ProcessLaunchSpec = {
   env: {
     ELECTRON_RUN_AS_NODE: '1',
     MCPWORKERS_DATA_ROOT: 'C:\\Users\\test\\AppData\\Local\\DevKit\\mcpworkers-data',
+    MCPWORKERS_DAEMON_LOCK_PORT: '0',
   },
 };
 
@@ -144,6 +145,7 @@ describe('McpWorkersManagerRuntime', () => {
         env: expect.objectContaining({
           ELECTRON_RUN_AS_NODE: '1',
           MCPWORKERS_DATA_ROOT: launchSpec.env!.MCPWORKERS_DATA_ROOT,
+          MCPWORKERS_DAEMON_LOCK_PORT: '0',
           DEVKIT_MCPWORKERS_SHUTDOWN_PIPE: pipe.path,
         }),
       }),
