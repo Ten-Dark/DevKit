@@ -22,7 +22,7 @@ The roadmap is intentionally MVP-first and organized into substantial, logically
 | 0 | [Architecture Foundation](architecture/STAGE_0_FOUNDATION.md) | Verified baseline, architecture decisions, migration strategy and Stage 1 acceptance criteria | Complete |
 | 1 | [DevKit Runtime](architecture/STAGE_1_RUNTIME.md) | Managed workspace paths, runtime/process lifecycle, configuration, service registry and structured logs | MVP accepted on Windows 11 x64; integrated into main |
 | 2 | [Unified Workspace](architecture/STAGE_2_UNIFIED_WORKSPACE.md) | Dashboard, unified Services Hub, MCP Library, OS secret-protection boundary, read-only Storage foundations, and MCPWorkers management integration | Implementation, technical acceptance and final audit complete on Windows 11 x64: authenticated MCPWorkers API v1, scoped KeePassXC token, Definition/Instance discovery, owned/external Manager lifecycle, NSIS-installed existing-data-root workflow, Karakeep connection-only credential resolution, and retirement of direct LocalMCP/Tunnel lifecycle controls are verified. Integrated into `main` on 2026-11-28 via fast-forward; all Stage 2 delivery gates are closed. See Stage 2 acceptance record. |
-| 3 | Developer Utilities MVPs | F-09 Color Converter & Palette → F-10 Port Inspector → F-11 Project Inspector, each as a complete focused vertical slice | Planned; Stage 2 is integrated into `main`; establish a clean baseline before starting Stage 3 |
+| 3 | Developer Utilities MVPs | F-09 Color Converter & Palette → F-10 Port Inspector → F-11 Project Inspector, each as a complete focused vertical slice | In progress; F-09 MVP implemented and locally verified on Windows 11 x64, PR pending integration; F-10 is next |
 | 4 | Platform Inspector MVP | Service monitoring, deterministic validation, evidence-based reports, repeat inspection and update-readiness analysis | Planned; distinct from F-11 Project Inspector |
 | 5 | Developer Workflow | Projects, tasks, workflow engine, agent/Git/build/release integrations and team foundations | Planned |
 | 6 | Distribution & Independence | Portable packaging, backup/restore, migration, update/rollback and safe Complete Purge | Planned |
@@ -53,7 +53,7 @@ Deliver the workspace UI and real integrations incrementally: unified Services H
 
 ### Stage 3 — Developer Utilities MVPs (F-09 → F-11)
 
-Deliver three independent, focused utilities in this exact order, after Stage 2 is accepted:
+Deliver three independent, focused utilities in this exact order, after Stage 2 is accepted. F-09 is currently implemented and locally verified; its feature PR is pending integration:
 
 1. **F-09 — Color Converter & Palette:** HEX/RGB/HSL conversion, synchronized values, copy actions, palette swatches and common color harmonies. Accessibility/contrast enhancements follow the core workflow.
 2. **F-10 — Port Inspector:** read-only local listening-port diagnostics with process/protocol/address metadata where OS permissions allow. No process termination or firewall/network changes in the MVP.
@@ -79,7 +79,7 @@ These three feature specifications are the complete Stage 3 utility sequence. F-
 
 | Feature | Direction | Status |
 | --- | --- | --- |
-| [F-09 — Color Converter & Palette](features/F-09-color-converter.md) | HEX/RGB/HSL conversion, copy actions and basic color harmony palettes; later contrast and palette-generation polish | Planned |
+| [F-09 — Color Converter & Palette](features/F-09-color-converter.md) | HEX/RGB/HSL conversion, native picker, copy actions and analogous/complementary palette | Implemented; local acceptance passed, PR pending integration |
 | [F-10 — Port Inspector](features/F-10-port-inspector.md) | Read-only local listening-port diagnostics; later feed observations into Services/Inspector | Planned |
 | [F-11 — Project Inspector](features/F-11-project-inspector.md) | Safe Project Overview, Architecture Map and Markdown AI Context Pack; later dependency/configuration/quality analysis | Planned |
 

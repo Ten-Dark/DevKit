@@ -2,13 +2,13 @@
 
 **Status:** Active implementation record
 
-**Reviewed baseline:** user-supplied DevKit Master Spec v1.2.3 and UX/UI Redesign Brief
+**Reviewed baseline:** DevKit Master Spec v1.2.4 and the user-supplied UX/UI Audit & Redesign Brief
 
-**Repository baseline:** current working branch `feat/worker-credential-onboarding`
+**Repository baseline:** `origin/main` at merge commit `c31c5e8`; F-09 implementation on `feat/f09-color-converter-mvp` (PR pending)
 
-**Scope:** implemented renderer pages and shared application shell
+**Scope:** product-wide UX/UI direction and inventory; implementation findings are evidence-based and limited to currently implemented renderer pages, shared shell and real domain contracts. Planned/unavailable product areas are recorded without adding placeholder routes.
 
-**Evidence:** source inspection, domain-contract review, focused Vitest coverage and TypeScript validation. A manual packaged-app visual walkthrough and screenshot comparison have not yet been performed.
+**Evidence:** source inspection, domain-contract review, focused Vitest coverage and TypeScript validation. Packaged Electron E2E is verified; a manual visual walkthrough and screenshot comparison at multiple window sizes have not yet been performed.
 
 ## 1. Product and implementation inventory
 
@@ -21,7 +21,7 @@ DevKit's current renderer is a compact desktop workspace, not yet the complete p
 | Services | Implemented | DevKit Runtime services, MCPWorkers Manager, API connection and Worker Instances |
 | MCP & Integrations | Implemented | MCP catalogue and saved connection workflows |
 | Storage | Implemented | Local folder / Obsidian and Karakeep connection status |
-| Developer Tools | Implemented | Tools catalogue, Project-to-Markdown and XMind-to-Markdown |
+| Developer Tools | Implemented | Tools catalogue, Project-to-Markdown, XMind-to-Markdown and F-09 Color Converter & Palette |
 | Settings | Implemented | Application and integration settings |
 | Projects & Workflow | Unavailable as a dedicated workspace page | No standalone Projects/Workflow route in the current renderer |
 | Skills Library | Unavailable as a dedicated page | No standalone Skills Library route |
@@ -32,6 +32,21 @@ DevKit's current renderer is a compact desktop workspace, not yet the complete p
 No placeholder navigation entries were added for unavailable areas.
 
 ## 2. Confirmed findings and implementation
+
+### Product-wide UX requirements adopted from the redesign brief
+
+The redesign is structural and interaction-focused, not a cosmetic reskin. The accepted principles are:
+
+- Prefer user-facing product concepts over internal adapters, IDs and implementation terminology.
+- Use progressive disclosure: keep primary status and actions visible; move diagnostic metadata into Advanced details.
+- Keep terminology and semantic states consistent while preserving separate connection, process, ownership and health dimensions.
+- Make resource ownership and the consequences/scope of lifecycle actions explicit.
+- Do not invent routes, metrics, statuses, capabilities or domain relationships for visual completeness.
+- Keep the interface responsive, keyboard-operable and readable; visible focus, accessible labels and status text are required. Do not claim formal WCAG conformance without a dedicated audit.
+- Prefer the established dark graphite visual direction with restrained burgundy/red-purple accents (reference `#74162e`), subtle elevation and no aggressive neon or excessive blue fills.
+- Optimize for responsiveness and useful information density; avoid decorative effects that obscure status or slow interaction.
+
+The audit scope includes Application Shell, Overview, Services, MCP & Integrations, Storage, authentication/credentials, AI integration, Tools, Settings, global search/dialogs/forms and all loading/empty/error states. Each domain is classified as implemented, partial, planned or unavailable based on the actual repository.
 
 ### P1 — Product identity and navigation
 
@@ -78,6 +93,12 @@ No placeholder navigation entries were added for unavailable areas.
 **Resolution in this slice:**
 - Generic counters now count only the generic Runtime service cards.
 - The empty state now describes the absence of additional Runtime services and explicitly notes that MCPWorkers is represented above.
+
+### P2 — Developer Tools: F-09 Color Converter & Palette
+
+**Implementation:** added a focused tool page reachable from the Tools catalogue and global command palette. It supports a native color picker, synchronized HEX/RGB/HSL values, validation that preserves the last valid selection, copy feedback and four selectable analogous/complementary swatches. Alpha formats and named CSS colors are explicitly rejected rather than being parsed ambiguously.
+
+**Verification:** 13/13 focused Vitest tests passed; full local suite, lint, TypeScript, build, development/packaged E2E and ASAR results are recorded in [the F-09 feature specification](features/F-09-color-converter.md) and section 6 below.
 
 ## 3. Information architecture
 
@@ -128,7 +149,7 @@ A reachable API is not presented as proof of authenticated access or healthy Wor
 |---|---|---|---|
 | P1 | Services | Manager and Worker status dimensions still need a consistent visual status vocabulary across all service cards and Overview | Introduce shared state presentation after auditing all current state variants and consumers |
 | P1 | Services | The service registration form exposes process-level behavior and forceful Windows Job Object shutdown details inline | Move implementation details to contextual help / Advanced details; preserve explicit warning before registration |
-| P1 | Documentation | The uploaded UX brief references Master Spec v1.1.1, the reviewed user-supplied spec is v1.2.3, while the repository documentation index still links v1.2.2 | Reconcile the canonical spec file and inbound links without overwriting the archived historical copy |
+| Resolved | Documentation | The uploaded brief referenced Master Spec v1.1.1 and the audit had conflicting v1.2.2/v1.2.3 links | Canonicalized the active specification as v1.2.4, archived v1.2.3 and updated active inbound links |
 | P2 | Overview | Overview is currently a small status-and-tools landing page, not a full workspace activity view | Add only real events and project/workflow information when corresponding APIs exist |
 | P2 | MCP & Integrations | Library discovery, saved connections, trust and runtime ownership need a page-level IA review | Review actual routes, schemas and connection states before regrouping |
 | P2 | Storage | Provider connection status and read-only boundaries need a consistent provider hierarchy | Review actual provider contracts and empty/error states |
@@ -140,16 +161,21 @@ A reachable API is not presented as proof of authenticated access or healthy Wor
 
 ## 6. Verification completed
 
+- F-09 Color Converter & Palette: **13 focused tests passed** (7 UI tests and 6 conversion/palette utility tests); TypeScript and ESLint passed.
 - Sidebar component tests: **3 passed**.
 - Services page tests: **20 passed**.
 - Combined focused tests: **23 passed**.
-- Full repository suite: **579 passed, 1 skipped across 57 files**.
+- Full repository suite: **600 passed, 1 skipped across 60 files**.
 - ESLint: passed.
 - TypeScript `tsc --noEmit`: passed.
 - Production build: passed, including Windows native process-control integration and fault-injection checks.
+- Dev Electron E2E: **5/5 passed**.
+- Packaged Electron E2E: **6/6 passed**.
+- MCPWorkers sidecar lifecycle smoke tests: development and packaged variants passed.
+- ASAR validation: **7,116 files**, all required artifacts present.
 
 Not yet performed:
-- packaged or installed E2E;
+- NSIS-installed E2E for this feature branch;
 - manual visual review and screenshot comparison at multiple window sizes;
 - formal accessibility conformance audit.
 
@@ -164,7 +190,7 @@ No claim of WCAG conformance is made.
 - No Worker Instances were started, stopped, restarted or modified during this audit.
 - No Karakeep bookmark content was accessed.
 - No placeholder routes or fake metrics were introduced.
-- Existing modified and untracked files were preserved; no reset, clean, stash, commit or push was performed.
+- The initial audit preserved all pre-existing modified and untracked files. F-09 work is now intentionally tracked on `feat/f09-color-converter-mvp`; no reset, clean or stash operation was used.
 
 ## 8. Next implementation order
 

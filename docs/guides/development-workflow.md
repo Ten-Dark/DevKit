@@ -130,7 +130,7 @@ A focused peer review is sufficient for ordinary low-risk changes. An auditor is
 - Do not merge pull requests, force-push, delete user data or perform destructive cleanup unless explicitly authorized.
 - Report what works, what was validated, known limitations, deferred P0/P1 issues and any user action still required.
 - Do not claim a task is integrated until the changes are actually merged into the intended branch.
-- **CI cost policy:** Do not enable, purchase, increase, or recommend paid GitHub Actions minutes/spending limits for this project. Prefer local validation and, when practical, self-hosted runners or another no-cost CI path. A GitHub Actions billing/quota block is an external infrastructure limitation, not a reason to stop implementation or pressure the user to pay. If a PR depends on unavailable paid runners and cannot be validated through an approved no-cost path, document the evidence, close the PR when appropriate, preserve the branch and commits, and continue independent work. Never repeatedly retry blocked jobs or ask the user to fund GitHub Actions.
+- **CI cost policy:** Do not initiate GitHub Actions runs for routine implementation, debugging or PR iteration. Run focused tests, type checks, lint, builds and relevant E2E locally first. Use `[skip ci]` in commit messages when the repository workflow supports skipping the relevant push/PR event, then verify with `gh run list` that no run was created. Do not manually dispatch workflows, repeatedly retry quota-blocked jobs, or ask the user to fund Actions. A CI run may be initiated only when the user explicitly authorizes it or when a required release gate cannot be validated by an approved no-cost local/self-hosted path.
 
 ### Agent autonomy, Git and CI constraints
 
@@ -138,7 +138,7 @@ A focused peer review is sufficient for ordinary low-risk changes. An auditor is
 - Agents may create commits, push task branches, and open, update or close PRs as part of scoped work. Use Conventional Commits and stage explicit task files only.
 - Preserve all pre-existing staged, unstaged and untracked changes. Do not reset, clean, overwrite or stage unrelated work.
 - Do not merge PRs, force-push, delete user data or perform destructive cleanup without explicit authorization.
-- Never enable, purchase or increase paid GitHub Actions usage or spending limits. Prefer local validation and free/self-hosted CI. Treat billing or quota blocks as infrastructure constraints: do not repeatedly retry blocked jobs or stop independent implementation work.
+- Do not run GitHub Actions for routine development or iterative PR validation. Local tests and builds are the default. Do not manually dispatch or retry quota-blocked workflows without explicit user authorization.
 - If a PR cannot be validated because the only available runner requires paid usage, preserve the branch and commits; close the PR when appropriate and report the remaining validation gap.
 
 ## Stage lifecycle
