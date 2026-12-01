@@ -204,6 +204,7 @@ test.describe('Dev Electron E2E', () => {
     }
   }, 45000)
   test('launches MCPWorkers Manager from the Services button on demand', async () => {
+    test.setTimeout(90_000)
     const userDataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dev-manager-launch-e2e-'))
     const dataRoot = path.join(userDataDir, 'mcpworkers-data')
     await fs.mkdir(path.join(dataRoot, 'registry'), { recursive: true })

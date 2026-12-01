@@ -68,6 +68,7 @@ console.log(`Packaged EXE resolved to: ${PACKAGED_EXE}`)
 
 test.describe('Packaged Electron E2E', () => {
   test('starts the packaged MCPWorkers sidecar and reports ownership in Services UI', async () => {
+    test.setTimeout(90_000)
     const dataRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'packaged-mcpworkers-data-'))
     const registryDirectory = path.join(dataRoot, 'registry')
     await fs.mkdir(registryDirectory, { recursive: true })

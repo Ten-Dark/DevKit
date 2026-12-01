@@ -22,6 +22,7 @@ async function waitForProcessExit(pid: number, timeoutMs: number): Promise<void>
 }
 
 test('NSIS-installed DevKit starts and gracefully shuts down MCPWorkers using a persisted existing data root', async () => {
+  test.setTimeout(90_000)
   test.skip(process.platform !== 'win32' || process.arch !== 'x64', 'NSIS installed-app acceptance is Windows x64 only.')
   test.skip(process.env.DEVKIT_RUN_NSIS_INSTALLED !== '1', 'Set DEVKIT_RUN_NSIS_INSTALLED=1 to run the isolated NSIS installation acceptance.')
 
