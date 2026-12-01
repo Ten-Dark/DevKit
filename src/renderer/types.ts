@@ -28,8 +28,9 @@ export type Page =
   | 'settings'
   | 'project-to-markdown'
   | 'xmind-to-markdown'
+  | 'color-converter'
 
-export type ToolDestination = Extract<Page, 'project-to-markdown' | 'xmind-to-markdown'>
+export type ToolDestination = Extract<Page, 'project-to-markdown' | 'xmind-to-markdown' | 'color-converter'>
 
 export interface Tool {
   id: ToolDestination

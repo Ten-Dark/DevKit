@@ -33,10 +33,10 @@ vi.mock('./components/sidebar', () => ({
 vi.mock('./pages/home', () => ({
   default: ({ favorites, onToggleFavorite, recents, onSelect, onRemoveRecent }: {
     favorites: string[]
-    onToggleFavorite: (id: 'project-to-markdown' | 'xmind-to-markdown') => void
-    recents: ('project-to-markdown' | 'xmind-to-markdown')[]
+    onToggleFavorite: (id: 'project-to-markdown' | 'xmind-to-markdown' | 'color-converter') => void
+    recents: ('project-to-markdown' | 'xmind-to-markdown' | 'color-converter')[]
     onSelect: (id: string) => void
-    onRemoveRecent: (id: 'project-to-markdown' | 'xmind-to-markdown') => void
+    onRemoveRecent: (id: 'project-to-markdown' | 'xmind-to-markdown' | 'color-converter') => void
   }) => (
     <section data-testid="home-page">
       <output data-testid="home-favorites">{favorites.join(',')}</output>
@@ -45,6 +45,7 @@ vi.mock('./pages/home', () => ({
       <button onClick={() => onToggleFavorite('xmind-to-markdown')}>Toggle XMind favorite</button>
       <button onClick={() => onSelect('project-to-markdown')}>Open Project from Home</button>
       <button onClick={() => onSelect('xmind-to-markdown')}>Open XMind from Home</button>
+      <button onClick={() => onSelect('color-converter')}>Open Color Converter from Home</button>
       <button onClick={() => recents[0] && onRemoveRecent(recents[0])}>Remove first recent</button>
     </section>
   ),
@@ -63,6 +64,7 @@ vi.mock('./pages/settings', () => ({
 }))
 vi.mock('./pages/project-to-markdown', () => ({ default: () => <div data-testid="project-page">Project page</div> }))
 vi.mock('./pages/xmind-to-markdown', () => ({ default: () => <div data-testid="xmind-page">XMind page</div> }))
+vi.mock('./pages/color-converter', () => ({ default: () => <div data-testid="color-page">Color Converter page</div> }))
 
 beforeEach(() => {
   api.getSettings.mockResolvedValue({ ...defaults })
@@ -97,6 +99,21 @@ describe('App navigation and recents', () => {
     fireEvent.change(screen.getByPlaceholderText('Search tools and commands...'), { target: { value: 'Project to Markdown' } })
     fireEvent.click(screen.getByText('Project to Markdown').closest('.command-palette-result')!)
     await waitFor(() => expect(api.saveSettings).toHaveBeenLastCalledWith({ favorites: [], recents: ['project-to-markdown', 'xmind-to-markdown'] }))
+  })
+
+  it('routes to Color Converter from Tools and the global command palette', async () => {
+    render(<App />)
+    await waitFor(() => expect(api.getSettings).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: 'tools' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open Color Converter & Palette' }))
+    expect(screen.getByTestId('color-page')).toBeTruthy()
+    await waitFor(() => expect(api.saveSettings).toHaveBeenCalledWith({ favorites: [], recents: ['color-converter'] }))
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.change(screen.getByPlaceholderText('Search tools and commands...'), { target: { value: 'Color Converter' } })
+    fireEvent.click(screen.getByText('Color Converter & Palette').closest('.command-palette-result')!)
+    expect(screen.getByTestId('color-page')).toBeTruthy()
+    await waitFor(() => expect(api.saveSettings).toHaveBeenLastCalledWith({ favorites: [], recents: ['color-converter'] }))
   })
 
   it('restores persisted recents and filters unknown IDs and duplicates', async () => {

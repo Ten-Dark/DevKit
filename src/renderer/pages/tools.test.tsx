@@ -8,9 +8,10 @@ afterEach(() => {
 })
 
 describe('Tools catalog', () => {
-  it('contains exactly the two implemented tools', () => {
-    expect(tools).toHaveLength(2)
+  it('contains the implemented tools', () => {
+    expect(tools).toHaveLength(3)
     expect(tools.map((tool) => tool.id)).toEqual([
+      'color-converter',
       'project-to-markdown',
       'xmind-to-markdown',
     ])
@@ -32,9 +33,9 @@ describe('Tools catalog', () => {
     const onToggleFavorite = vi.fn()
     render(<ToolsPage favorites={[]} onToggleFavorite={onToggleFavorite} />)
 
-    expect(screen.getByRole('button', { name: 'Add Project to Markdown to favorites' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Add Project to Markdown to favorites' }))
-    expect(onToggleFavorite).toHaveBeenCalledWith('project-to-markdown')
+    expect(screen.getByRole('button', { name: 'Add Color Converter & Palette to favorites' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Add Color Converter & Palette to favorites' }))
+    expect(onToggleFavorite).toHaveBeenCalledWith('color-converter')
   })
 
   it('removes an existing favorite using the shared callback', () => {
@@ -61,11 +62,14 @@ describe('Tools catalog', () => {
       />,
     )
 
+    fireEvent.click(screen.getByRole('button', { name: 'Open Color Converter & Palette' }))
+    expect(onSelect).toHaveBeenLastCalledWith('color-converter')
+
     fireEvent.click(screen.getByRole('button', { name: 'Open Project to Markdown' }))
     expect(onSelect).toHaveBeenLastCalledWith('project-to-markdown')
 
     fireEvent.click(screen.getByRole('button', { name: 'Open XMind to Markdown' }))
     expect(onSelect).toHaveBeenLastCalledWith('xmind-to-markdown')
-    expect(onSelect).toHaveBeenCalledTimes(2)
+    expect(onSelect).toHaveBeenCalledTimes(3)
   })
 })
