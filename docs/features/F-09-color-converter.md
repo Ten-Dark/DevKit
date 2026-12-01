@@ -1,6 +1,6 @@
 # F-09 — Color Converter & Palette
 
-**Status:** Implemented — MVP locally verified; PR integration pending
+**Status:** Implemented — MVP locally verified; [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24)
 **Delivery order:** 1
 **Stage:** MVP delivered; polish is deferred
 

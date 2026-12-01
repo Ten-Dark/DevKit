@@ -175,7 +175,7 @@ Product behavior and UX goals are defined in [Product Vision](PRODUCT_VISION.md)
 
 Inspector is an independent observation and quality subsystem. Deterministic checks and reproducible evidence are authoritative; AI-assisted analysis must be labeled as advisory and must not silently become proof.
 
-- **F-09:** Color Converter & Palette — MVP implemented and locally verified; PR integration pending.
+- **F-09:** Color Converter & Palette — MVP implemented and locally verified; [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24).
 - **F-10:** Port Inspector.
 - **F-11:** Project Inspector.
 
@@ -264,7 +264,7 @@ The full acceptance record is [Stage 2 — Unified Workspace MVP](architecture/S
 
 ### Stage 3 — Developer Utilities (in progress)
 
-F-09 Color Converter & Palette is implemented and locally verified on Windows 11 x64; PR integration is pending. Local evidence: 600 passed, 1 skipped across 60 test files; full ESLint, TypeScript, production build, Dev Electron E2E (5/5), packaged Electron E2E (6/6), development/packaged sidecar smoke tests and ASAR validation (7,116 files) passed. This does not mark Stage 3 complete: F-10 Port Inspector and F-11 Project Inspector remain planned. See [F-09 acceptance details](features/F-09-color-converter.md) and [Roadmap](ROADMAP.md).
+F-09 Color Converter & Palette is implemented and locally verified on Windows 11 x64; [PR #24 is open](https://github.com/Ten-Dark/DevKit/pull/24). Local evidence: 600 passed, 1 skipped across 60 test files; full ESLint, TypeScript, production build, Dev Electron E2E (5/5), packaged Electron E2E (6/6), development/packaged sidecar smoke tests and ASAR validation (7,116 files) passed. This does not mark Stage 3 complete: F-10 Port Inspector and F-11 Project Inspector remain planned. See [F-09 acceptance details](features/F-09-color-converter.md) and [Roadmap](ROADMAP.md).
 
 ## 11. Delivery and development policy
 
@@ -319,4 +319,4 @@ Before adding a new document, first check whether its content belongs in an exis
 **Revision note — 2026-11-30:** Added the Project Guide entry point and documented the proposed ownership split between DevKit, Multi-AI Aggregator, MCPWorkers and the browser adapter. Updated AI orchestration, MCP transport and delivery planning documents. The new cross-project architecture remains proposed; no runtime feature or product acceptance status was changed.
 
 
-**Revision note — 2026-12-01:** Advanced the canonical specification to v1.2.4, incorporated the approved UX/UI principles and audit source, and recorded F-09 as implemented and locally verified while keeping Stage 3 in progress pending PR integration and later F-10/F-11 delivery. Clarified that GitHub Actions must not be used for routine validation because local verification is the default.
+**Revision note — 2026-12-01:** Advanced the canonical specification to v1.2.4, incorporated the approved UX/UI principles and audit source, and recorded F-09 as implemented and locally verified with PR #24 open, while keeping Stage 3 in progress pending integration and later F-10/F-11 delivery. Clarified that GitHub Actions must not be used for routine validation because local verification is the default.

@@ -4,7 +4,7 @@
 
 **Reviewed baseline:** DevKit Master Spec v1.2.4 and the user-supplied UX/UI Audit & Redesign Brief
 
-**Repository baseline:** `origin/main` at merge commit `c31c5e8`; F-09 implementation on `feat/f09-color-converter-mvp` (PR pending)
+**Repository baseline:** `origin/main` at merge commit `c31c5e8`; F-09 implementation on `feat/f09-color-converter-mvp` ([PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24))
 
 **Scope:** product-wide UX/UI direction and inventory; implementation findings are evidence-based and limited to currently implemented renderer pages, shared shell and real domain contracts. Planned/unavailable product areas are recorded without adding placeholder routes.
 

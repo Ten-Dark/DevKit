@@ -30,7 +30,7 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 ## Feature specifications and plans
 
-- [F-09 — Color Converter & Palette](features/F-09-color-converter.md) — MVP implemented and locally verified; PR integration pending.
+- [F-09 — Color Converter & Palette](features/F-09-color-converter.md) — MVP implemented and locally verified; [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24).
 - [F-10 — Port Inspector](features/F-10-port-inspector.md) — planned read-only local port diagnostics.
 - [F-11 — Project Inspector](features/F-11-project-inspector.md) — planned safe project overview and Markdown AI Context Pack.
 - [AI Agent Development Enablement](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md) — sequenced implementation work packages and definition of done.

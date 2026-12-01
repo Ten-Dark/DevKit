@@ -54,7 +54,7 @@ The status below is based on the implementation paths and contracts inspected du
 
 **Stage 2 Unified Workspace:** technically accepted and integrated into `main` for Windows 11 x64. See [Stage 2 acceptance record](architecture/STAGE_2_UNIFIED_WORKSPACE.md).
 
-**Stage 3 Developer Utilities:** F-09 Color Converter & Palette is implemented and locally verified on the active feature branch; PR integration is pending. F-10 Port Inspector and F-11 Project Inspector remain planned. See the [F-09 feature specification](features/F-09-color-converter.md) and [Roadmap](ROADMAP.md).
+**Stage 3 Developer Utilities:** F-09 Color Converter & Palette is implemented and locally verified on the active feature branch; [PR #24 is open](https://github.com/Ten-Dark/DevKit/pull/24). F-10 Port Inspector and F-11 Project Inspector remain planned. See the [F-09 feature specification](features/F-09-color-converter.md) and [Roadmap](ROADMAP.md).
 
 Relevant implementation areas:
 
@@ -139,7 +139,7 @@ For MCPWorkers implementation details, use the authoritative documents in the MC
 ### Implemented / verified within stated scope
 
 - DevKit Stage 0 and Stage 1 foundation.
-- F-09 Color Converter & Palette MVP: locally verified; PR integration pending.
+- F-09 Color Converter & Palette MVP: locally verified; [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24).
 - DevKit Stage 2 Unified Workspace acceptance on Windows 11 x64.
 - DevKit MCP Hub connection lifecycle and tool discovery for its existing connection feature.
 - DevKit authenticated integration with MCPWorkers Public API v1 for Manager/Worker control-plane operations.
