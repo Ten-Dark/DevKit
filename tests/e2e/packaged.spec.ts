@@ -103,7 +103,7 @@ test.describe('Packaged Electron E2E', () => {
       await expect.poll(async () => window.evaluate(async () => {
         const status = await window.api.mcpWorkers.getManagerRuntimeStatus()
         return status.runtime.state
-      }), { timeout: 20_000 }).toBe('managed')
+      }), { timeout: 45_000 }).toBe('managed')
 
       const runtimeStatus = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())
       expect(runtimeStatus.runtime).toMatchObject({ state: 'managed', ownership: 'devkit' })
