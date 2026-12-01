@@ -7,6 +7,7 @@ import { PageHeader } from '../components/page-header'
 import type { ServiceDefinition, ServiceRuntimeSnapshot } from '../../main/core/contracts'
 import type { DependencyPlan } from '../../main/core/dependency-engine'
 import type { RuntimeServiceDetails, RuntimeServiceItem } from '../../main/core/runtime-core'
+import { McpWorkersProvisioningPanel } from '../components/mcpworkers-provisioning-panel'
 import type { McpWorkersConnectionStatus, McpWorkersHealthStatus, McpWorkersInstance, McpWorkersInstanceCredentials, McpWorkersSnapshot } from '../../main/integrations/mcpworkers-client.js'
 import type { SecretProviderEntry } from '../../main/secrets/secret-provider.js'
 import type { McpWorkersManagerRuntimeState } from '../../main/integrations/mcpworkers-manager-runtime.js'
@@ -1006,6 +1007,7 @@ export default function ServicesPage() {
           </>
         )}
       </Card>
+      <McpWorkersProvisioningPanel managerDataRoot={mcpWorkersRuntimeStatus?.dataRoot ?? null} />
 
       </section>
 

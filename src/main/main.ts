@@ -51,6 +51,7 @@ if (!hasSingleInstanceLock) {
   let ensureKeePassXCUnlocked: (() => Promise<void>) | undefined
   let mcpWorkersClient: McpWorkersClient | undefined
   let mcpWorkersCredentialClient: McpWorkersClient | undefined
+  let mcpWorkersProvisioningClient: McpWorkersClient | undefined
   let mcpWorkersManagerRuntime: McpWorkersManagerRuntime | undefined
   let mcpWorkersManagerConfig: McpWorkersManagerRuntimeConfigStore | undefined
   let allowQuitAfterMcpCleanup = false
@@ -124,6 +125,10 @@ if (!hasSingleInstanceLock) {
       mcpWorkersCredentialClient = new McpWorkersClient({
         secretProviders,
         storePath: path.join(app.getPath('userData'), 'mcpworkers-credentials-connection.json'),
+      })
+      mcpWorkersProvisioningClient = new McpWorkersClient({
+        secretProviders,
+        storePath: path.join(app.getPath('userData'), 'mcpworkers-provisioning-connection.json'),
       })
       mcpWorkersManagerConfig = new McpWorkersManagerRuntimeConfigStore(
         path.join(app.getPath('userData'), 'mcpworkers-manager-runtime.json'),
@@ -213,9 +218,11 @@ if (!hasSingleInstanceLock) {
       }
       registerMcpWorkersHandlers(mcpWorkersClient, {
         credentialClient: mcpWorkersCredentialClient,
+        provisioningClient: mcpWorkersProvisioningClient,
         managerRuntime: mcpWorkersManagerRuntime,
         managerConfig: mcpWorkersManagerConfig,
       })
+
 
       const karakeep = new KarakeepStorageProvider(undefined, secretProviders)
       await Promise.all([storage.initialize(), karakeep.initialize()])
@@ -256,6 +263,8 @@ if (!hasSingleInstanceLock) {
   app.on('before-quit', (event) => {
     stopPeriodicCheck()
     mcpWorkersClient?.dispose()
+    mcpWorkersCredentialClient?.dispose()
+    mcpWorkersProvisioningClient?.dispose()
     void secretProviders?.dispose()
     if (allowQuitAfterMcpCleanup) return
     event.preventDefault()
