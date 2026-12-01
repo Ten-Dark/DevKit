@@ -68,6 +68,7 @@ console.log(`Packaged EXE resolved to: ${PACKAGED_EXE}`)
 
 test.describe('Packaged Electron E2E', () => {
   test('starts the packaged MCPWorkers sidecar and reports ownership in Services UI', async () => {
+    test.setTimeout(90_000)
     const dataRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'packaged-mcpworkers-data-'))
     const registryDirectory = path.join(dataRoot, 'registry')
     await fs.mkdir(registryDirectory, { recursive: true })
@@ -85,6 +86,7 @@ test.describe('Packaged Electron E2E', () => {
         DEVKIT_USER_DATA_DIR: userDataDir,
         NODE_ENV: 'production',
         DEVKIT_MCPWORKERS_DATA_ROOT: dataRoot,
+        MCPWORKERS_DAEMON_LOCK_PORT: '0',
       },
     })
     let managerPid: number | undefined
@@ -95,9 +97,14 @@ test.describe('Packaged Electron E2E', () => {
       await expect.poll(async () => window.evaluate(async () => {
         const status = await window.api.mcpWorkers.getManagerRuntimeStatus()
         return status.runtime.state
-      }), { timeout: 20_000 }).toBe('managed')
+      }), { timeout: 10_000 }).toBe('unavailable')
 
+      await window.getByRole('button', { name: 'Services', exact: true }).click()
+      await expect(window.getByRole('heading', { name: 'Services', exact: true })).toBeVisible()
+      await window.getByRole('button', { name: 'Connect / Launch Manager' }).click()
+      await expect(window.getByRole('button', { name: 'Connect / Launch Manager' })).toBeEnabled({ timeout: 45_000 })
       const runtimeStatus = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())
+      expect(runtimeStatus.runtime.state, runtimeStatus.runtime.detail).toBe('managed')
       expect(runtimeStatus.runtime).toMatchObject({ state: 'managed', ownership: 'devkit' })
       managerPid = runtimeStatus.runtime.pid
       expect(managerPid).toEqual(expect.any(Number))

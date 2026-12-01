@@ -566,4 +566,26 @@ describe('Services page', () => {
     await waitFor(() => expect(runtimeApi.unregisterService).toHaveBeenCalledWith('local-api'))
     expect(window.confirm).toHaveBeenCalled()
   })
+  it('shows progress and starts the Manager from the explicit Services action', async () => {
+    const managerState = {
+      state: 'managed' as const,
+      ownership: 'devkit' as const,
+      pid: 1234,
+      detail: 'MCPWorkers Manager is ready.',
+    }
+    let completeStart!: (state: typeof managerState) => void
+    const startPromise = new Promise<typeof managerState>((resolve) => { completeStart = resolve })
+    mcpWorkersApi.startManager.mockReturnValue(startPromise)
+    mcpWorkersApi.getManagerRuntimeStatus.mockResolvedValue({ dataRoot: null, runtime: managerState })
+
+    render(<ServicesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect / Launch Manager' }))
+
+    expect(await screen.findByRole('button', { name: /Connecting/ })).toBeTruthy()
+    completeStart(managerState)
+
+    await waitFor(() => expect(mcpWorkersApi.startManager).toHaveBeenCalledOnce())
+    expect(await screen.findByText(/Runtime ownership: Managed by DevKit/)).toBeTruthy()
+  })
+
 })

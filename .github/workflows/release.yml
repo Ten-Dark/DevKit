@@ -347,7 +347,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: win-unpacked-app
-          path: dist-electron/win-unpacked/**
+          path: dist/win-unpacked/**
           retention-days: 7
 
       - name: Upload NSIS installer artifact
@@ -355,9 +355,9 @@ jobs:
         with:
           name: nsis-installer
           path: |
-            dist-electron/Dev Toolbox Setup *.exe
-            dist-electron/Dev Toolbox Setup *.exe.blockmap
-            dist-electron/latest.yml
+            dist/Dev Toolbox Setup *.exe
+            dist/Dev Toolbox Setup *.exe.blockmap
+            dist/latest.yml
           retention-days: 7
 
       - name: Upload dist logs on failure
@@ -396,10 +396,10 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: win-unpacked-app
-          path: dist-electron/win-unpacked/
+          path: dist/win-unpacked/
 
       - name: Run ASAR validation
-        run: npm run validate:asar -- dist-electron/win-unpacked/resources/app.asar
+        run: npm run validate:asar -- dist/win-unpacked/resources/app.asar
 
   # ------------------------------------------------- packaged-e2e -------------
   packaged-e2e:
@@ -431,7 +431,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: win-unpacked-app
-          path: dist-electron/win-unpacked/
+          path: dist/win-unpacked/
 
       - name: Test MCPWorkers Manager sidecar lifecycle (packaged)
         run: npm run test:manager-sidecar:packaged
@@ -479,12 +479,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: nsis-installer
-          path: dist-electron/
+          path: dist/
 
       - name: Install Dev Toolbox silently
         run: |
           $version = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
-          $installerPath = Join-Path 'dist-electron' "Dev Toolbox Setup $version.exe"
+          $installerPath = Join-Path 'dist' "Dev Toolbox Setup $version.exe"
           if (-not (Test-Path $installerPath -PathType Leaf)) {
             throw "NSIS installer for package version $version not found at $installerPath"
           }
@@ -562,24 +562,24 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: nsis-installer
-          path: dist-electron/
+          path: dist/
 
       - name: Download unpacked application for signature validation
         uses: actions/download-artifact@v4
         with:
           name: win-unpacked-app
-          path: dist-electron/win-unpacked/
+          path: dist/win-unpacked/
 
       - name: Validate release assets
-        run: node scripts/validate-release-assets.mjs dist-electron
+        run: node scripts/validate-release-assets.mjs dist
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist-electron/Dev Toolbox Setup *.exe
-            dist-electron/Dev Toolbox Setup *.exe.blockmap
-            dist-electron/latest.yml
+            dist/Dev Toolbox Setup *.exe
+            dist/Dev Toolbox Setup *.exe.blockmap
+            dist/latest.yml
           draft: false
           prerelease: false
           generate_release_notes: true

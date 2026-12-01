@@ -197,6 +197,9 @@ if (!hasSingleInstanceLock) {
             env: {
               ELECTRON_RUN_AS_NODE: '1',
               MCPWORKERS_DATA_ROOT: path.resolve(dataRoot),
+              ...(process.env.MCPWORKERS_DAEMON_LOCK_PORT !== undefined
+                ? { MCPWORKERS_DAEMON_LOCK_PORT: process.env.MCPWORKERS_DAEMON_LOCK_PORT }
+                : {}),
             },
           }
         },
@@ -220,8 +223,9 @@ if (!hasSingleInstanceLock) {
 
       runtimeInitialized = true
       createWindow()
-      void mcpWorkersManagerRuntime.startOrAttach().then((state) => {
-        if (state.state === 'blocked' || state.state === 'unavailable') {
+      // Observe an existing external Manager at startup; managed launch is an explicit Services action.
+      void mcpWorkersManagerRuntime.refreshState().then((state) => {
+        if (state.state === 'blocked') {
           console.warn('[DevKit MCPWorkers] ' + state.detail)
         }
       }).catch((error: unknown) => {

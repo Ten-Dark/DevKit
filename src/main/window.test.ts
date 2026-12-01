@@ -35,6 +35,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await fs.rm(rootDir, { recursive: true, force: true }).catch(() => {})
   vi.clearAllMocks()
+  vi.unstubAllEnvs()
 })
 
 async function invoke(channel: string, ...args: unknown[]) {
@@ -59,7 +60,10 @@ describe('window filesystem IPC security', () => {
     }
     vi.mocked(BrowserWindow).mockImplementation(function () { return browserWindow as unknown as InstanceType<typeof BrowserWindow> })
 
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('OPEN_DEVTOOLS', undefined)
     createWindow()
+    expect(webContents.openDevTools).not.toHaveBeenCalled()
 
     const willNavigate = listeners.get('will-navigate') as ((event: { preventDefault: () => void }, url: string) => void) | undefined
     const blockedNavigation = { preventDefault: vi.fn() }

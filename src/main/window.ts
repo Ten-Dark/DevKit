@@ -34,7 +34,7 @@ export function createWindow(): void {
     mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   }
 
-  if (process.env.NODE_ENV === 'development' && process.env.OPEN_DEVTOOLS !== 'false') {
+  if (process.env.NODE_ENV === 'development' && process.env.OPEN_DEVTOOLS === 'true') {
     mainWindow.webContents.openDevTools()
   }
 
