@@ -2,7 +2,7 @@
 
 **Status:** Maintained navigation and project-context index
 
-**Last reviewed:** 2026-11-30
+**Last reviewed:** 2026-12-01
 
 **Audience:** Future AI agents, developers, reviewers and maintainers
 
@@ -15,7 +15,7 @@
 For a normal task, use this sequence:
 
 1. Read this guide.
-2. Read [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.3.md) for cross-project invariants.
+2. Read [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.4.md) for cross-project invariants.
 3. Read the one specialist document linked from the relevant section below.
 4. Inspect the specific implementation entry points and tests named in this guide.
 5. Check the current Git diff/status before editing; preserve unrelated user changes.
@@ -48,11 +48,13 @@ This split is a target architecture under documentation/design work. Do not desc
 
 ## 3. What is implemented today
 
-The status below is based on the implementation paths and contracts inspected during the 2026-11-30 architecture review. The owning source and tests remain the final authority.
+The status below is based on the implementation paths and contracts inspected during the 2026-11-30 architecture review, with the F-09 implementation and local acceptance results updated on 2026-12-01. The owning source and tests remain the final authority.
 
 ### DevKit
 
-**Stage 2 Unified Workspace:** documented as technically accepted and integrated into `main` for Windows 11 x64. See [Stage 2 acceptance record](architecture/STAGE_2_UNIFIED_WORKSPACE.md).
+**Stage 2 Unified Workspace:** technically accepted and integrated into `main` for Windows 11 x64. See [Stage 2 acceptance record](architecture/STAGE_2_UNIFIED_WORKSPACE.md).
+
+**Stage 3 Developer Utilities:** F-09 Color Converter & Palette is implemented and locally verified on the active feature branch; [PR #24 is open](https://github.com/Ten-Dark/DevKit/pull/24). F-10 Port Inspector and F-11 Project Inspector remain planned. See the [F-09 feature specification](features/F-09-color-converter.md) and [Roadmap](ROADMAP.md).
 
 Relevant implementation areas:
 
@@ -114,7 +116,7 @@ Use the owning document; avoid copying its detailed content into this guide.
 
 | Question | Read this source |
 |---|---|
-| What is DevKit and what are its cross-project invariants? | [Master Specification](DEVKIT_MASTER_SPEC_v1.2.3.md) |
+| What is DevKit and what are its cross-project invariants? | [Master Specification](DEVKIT_MASTER_SPEC_v1.2.4.md) |
 | What should the product become and how should it look/behave? | [Product Vision](PRODUCT_VISION.md) |
 | What is implemented, next and deferred? | [Roadmap](ROADMAP.md) |
 | What are the platform layers and ownership boundaries? | [Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md) |
@@ -137,6 +139,7 @@ For MCPWorkers implementation details, use the authoritative documents in the MC
 ### Implemented / verified within stated scope
 
 - DevKit Stage 0 and Stage 1 foundation.
+- F-09 Color Converter & Palette MVP: locally verified; [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24).
 - DevKit Stage 2 Unified Workspace acceptance on Windows 11 x64.
 - DevKit MCP Hub connection lifecycle and tool discovery for its existing connection feature.
 - DevKit authenticated integration with MCPWorkers Public API v1 for Manager/Worker control-plane operations.

@@ -1,9 +1,17 @@
-import { FileText, FileCode } from 'lucide-react'
+import { FileText, FileCode, Palette } from 'lucide-react'
 import { ToolCard } from '../components/tool-card'
 import { PageHeader } from '../components/page-header'
 import { Tool, ToolDestination } from '../types'
 
 export const tools: Tool[] = [
+  {
+    id: 'color-converter',
+    title: 'Color Converter & Palette',
+    description: 'Convert HEX, RGB and HSL values and create analogous and complementary palettes.',
+    category: 'Design',
+    favorite: false,
+    icon: <Palette size={18} />,
+  },
   {
     id: 'project-to-markdown',
     title: 'Project to Markdown',

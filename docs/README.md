@@ -6,7 +6,7 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 - [Project Guide](PROJECT_GUIDE.md) — first stop for agents: project map, implementation entry points, status board, documentation navigation and exploration rules.
 
-- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.3.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
+- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.4.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
 - [Product Vision](PRODUCT_VISION.md) — product definition, goals, non-goals, principles and UX direction.
 - [UX/UI Audit & Redesign](UX_UI_AUDIT.md) — current implemented-page inventory, confirmed findings, accepted first-slice changes and prioritized remaining backlog.
 - [Roadmap](ROADMAP.md) — delivery stages, priorities, status and stage-entry conditions.
@@ -30,7 +30,9 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 ## Feature specifications and plans
 
-- [Feature specifications](features/) — F-09 Color Converter, F-10 Port Inspector and F-11 Project Inspector.
+- [F-09 — Color Converter & Palette](features/F-09-color-converter.md) — MVP implemented and locally verified; [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24).
+- [F-10 — Port Inspector](features/F-10-port-inspector.md) — planned read-only local port diagnostics.
+- [F-11 — Project Inspector](features/F-11-project-inspector.md) — planned safe project overview and Markdown AI Context Pack.
 - [AI Agent Development Enablement](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md) — sequenced implementation work packages and definition of done.
 
 ## Operational guides

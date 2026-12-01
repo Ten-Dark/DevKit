@@ -1,8 +1,8 @@
 # F-09 — Color Converter & Palette
 
-**Status:** Planned\\
-**Delivery order:** 1\\
-**Stage:** MVP first, then polish
+**Status:** Implemented — MVP locally verified; [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24)
+**Delivery order:** 1
+**Stage:** MVP delivered; polish is deferred
 
 ## User problem
 
@@ -34,6 +34,18 @@ Developers and designers often need to inspect a color, enter a known value, con
 - Invalid input is identified and does not corrupt the last valid selection.
 - Each format can be copied independently.
 - Basic palette colors are displayed consistently with the selected color.
+
+## Implemented behavior and local verification
+
+- Native color picker with a live selected-color preview.
+- Synchronized HEX, RGB and HSL fields; accepted input is normalized to uppercase six-digit HEX and integer RGB/HSL display values.
+- Supported input: `#RGB`, `#RRGGBB`, bare 3/6-digit hexadecimal, `rgb(r, g, b)` with integer channels in the 0–255 range, and `hsl(h, s%, l%)` with hue normalization and saturation/lightness in the 0–100 range.
+- Alpha forms (`rgba()` / `hsla()`), named CSS colors, percentage RGB channels and eight-digit HEX are explicitly unsupported and rejected.
+- Invalid drafts remain visible with an error message while the last valid selected color remains active; copy actions copy the last valid canonical value, not invalid draft text.
+- Four selectable swatches: selected color, analogous −30°, analogous +30° and complementary +180°.
+- Clipboard success and failure feedback; keyboard-accessible native inputs and swatch buttons.
+
+**Local acceptance evidence (2026-12-01, Windows 11 x64):** 600 tests passed and 1 environment-dependent test was skipped across 60 files; all 13 F-09 focused tests passed. Full ESLint, TypeScript `tsc --noEmit`, production build and Windows native process-control checks passed. Dev Electron E2E passed 5/5; packaged Electron E2E passed 6/6; development and packaged MCPWorkers sidecar smoke tests passed; ASAR validation passed with 7,116 files. No GitHub Actions run was initiated. Manual visual review at multiple window sizes and formal WCAG conformance testing remain outstanding.
 
 ## Polish
 

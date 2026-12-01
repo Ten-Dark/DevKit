@@ -1,0 +1,30 @@
+.color-converter-page { max-width: 1120px; }
+.color-workspace { display: grid; grid-template-columns: minmax(240px, .8fr) minmax(360px, 1.2fr); gap: 18px; }
+.color-preview-panel, .color-fields-panel { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.color-preview { min-height: 190px; border: 1px solid rgba(255,255,255,.12); border-radius: var(--radius-sm); }
+.color-preview-meta { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; }
+.color-preview-label, .color-preview-subtitle { color: var(--text-muted); font-size: 11px; }
+.color-preview-meta strong { font-size: 19px; letter-spacing: .02em; }
+.color-picker-control { position: relative; display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 8px 11px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-elevated); color: var(--text-secondary); font-size: 12px; cursor: pointer; }
+.color-picker-control input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.color-fields-panel { display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.color-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.color-field > label { color: var(--text-secondary); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+.color-field-control { display: flex; gap: 8px; min-width: 0; }
+.color-field-control .input { min-width: 0; flex: 1; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.color-copy-button { flex: 0 0 auto; height: 36px; padding: 0 11px; font-size: 12px; }
+.color-field-hint { color: var(--text-muted); font-size: 11px; }
+.color-validation { margin: 0; color: #d99aa8; font-size: 12px; }
+.color-copy-feedback { margin: 0; color: #a8c8b1; font-size: 12px; }
+.color-palette-section { display: flex; flex-direction: column; gap: 14px; }
+.color-section-heading h2 { margin: 0; font-size: 16px; }
+.color-section-heading p { margin: 5px 0 0; color: var(--text-muted); font-size: 12px; }
+.color-palette-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.color-swatch { display: flex; flex-direction: column; min-width: 0; padding: 8px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-primary); text-align: left; cursor: pointer; transition: border-color var(--transition), transform var(--transition); }
+.color-swatch:hover { border-color: var(--accent-light); transform: translateY(-1px); }
+.color-swatch-preview { display: block; min-height: 86px; border-radius: 3px; }
+.color-swatch-meta { display: flex; flex-direction: column; gap: 5px; padding: 9px 2px 2px; }
+.color-swatch-meta strong { font-size: 11px; }
+.color-swatch-meta code { color: var(--text-muted); font-size: 11px; }
+@media (max-width: 800px) { .color-workspace { grid-template-columns: 1fr; } .color-preview { min-height: 130px; } }
+@media (max-width: 560px) { .color-palette-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

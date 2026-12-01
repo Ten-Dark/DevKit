@@ -42,7 +42,7 @@ DevKit aims to make this environment explicit, observable and manageable without
 
 DevKit owns and manages only resources explicitly registered to it or provisioned by it. Existing user installations can be connected through adapters without silently moving, replacing or deleting them.
 
-### Modular by contrac
+### Modular by contract
 
 Core capabilities communicate through documented interfaces. Platform-specific behavior, service-specific commands and third-party integrations live behind adapters or extensions rather than being hard-coded throughout the application.
 
@@ -50,7 +50,7 @@ Core capabilities communicate through documented interfaces. Platform-specific b
 
 Show actual process state separately from service readiness. Every health state, recommendation, dependency relationship and automated action should have a reason and supporting evidence.
 
-### Safe by defaul
+### Safe by default
 
 Use least privilege, protected secrets, explicit ownership, action policies, audit logs, backups and reversible updates. Destructive or high-impact operations require clear user authorization.
 
@@ -96,7 +96,9 @@ The product roadmap retains three focused utility/inspection features: F-09 Colo
 
 ## User experience direction
 
-Use Karakeep as the primary visual reference: restrained dark surfaces, clean typography, compact cards, clear hierarchy, efficient navigation and subtle accents. The UI should prioritize responsiveness, clarity and actionable status over decorative dashboards. Do not copy Karakeep's product behavior or branding; use it as a visual and interaction reference.
+Use Karakeep as a reference for information organization, compact cards, search, filtering and metadata clarity; do not copy its product behavior or branding. DevKit's visual direction is dark, minimal and professional: neutral black/graphite/gray surfaces, restrained burgundy or red-purple accents (reference `#74162e`), subtle elevation and limited glow. Avoid aggressive neon, toxic colors and excessive blue fills.
+
+Clarity takes precedence over decoration. Design around the user's mental model rather than internal adapters or implementation classes. Use progressive disclosure for technical metadata, consistent terminology and semantic states, and make ownership and the consequences of Start, Stop, Remove and Disconnect understandable. Keep layouts responsive and interactions keyboard-accessible, preserve visible focus and readable contrast, and do not claim formal accessibility conformance without a dedicated audit. Prioritize responsiveness and useful status information over decorative dashboards or invented metrics.
 
 ## Success criteria
 
