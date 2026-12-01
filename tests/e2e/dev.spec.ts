@@ -203,4 +203,46 @@ test.describe('Dev Electron E2E', () => {
       await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {})
     }
   }, 45000)
+  test('launches MCPWorkers Manager from the Services button on demand', async () => {
+    const userDataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dev-manager-launch-e2e-'))
+    const dataRoot = path.join(userDataDir, 'mcpworkers-data')
+    await fs.mkdir(path.join(dataRoot, 'registry'), { recursive: true })
+    await fs.writeFile(
+      path.join(dataRoot, 'registry', 'registry.json'),
+      JSON.stringify({ schemaVersion: 1, definitions: [], instances: [] }),
+      'utf8',
+    )
+
+    const electronApp = await electron.launch({
+      executablePath: ELECTRON_BIN,
+      args: ['.'],
+      env: {
+        ...process.env,
+        NODE_ENV: 'development',
+        VITE_DEV_SERVER_URL: 'http://localhost:5173',
+        DEVKIT_USER_DATA_DIR: path.join(userDataDir, 'devkit-user-data'),
+        DEVKIT_MCPWORKERS_DATA_ROOT: dataRoot,
+        OPEN_DEVTOOLS: 'false',
+      },
+    })
+
+    try {
+      const window = await electronApp.firstWindow()
+      await window.waitForLoadState('domcontentloaded')
+      await window.getByRole('button', { name: 'Open Services' }).click()
+
+      await expect.poll(async () => {
+        const status = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())
+        return status.runtime.state
+      }, { timeout: 10_000 }).toBe('unavailable')
+
+      await window.getByRole('button', { name: 'Connect / Launch Manager' }).click()
+      await expect(window.getByText(/Runtime ownership: Managed by DevKit/)).toBeVisible({ timeout: 20_000 })
+      await expect(window.getByText('API v1 reachable')).toBeVisible()
+    } finally {
+      await electronApp.close().catch(() => {})
+      await fs.rm(userDataDir, { recursive: true, force: true }).catch(() => {})
+    }
+  }, 60000)
+
 })

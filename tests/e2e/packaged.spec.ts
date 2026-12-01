@@ -95,6 +95,14 @@ test.describe('Packaged Electron E2E', () => {
       await expect.poll(async () => window.evaluate(async () => {
         const status = await window.api.mcpWorkers.getManagerRuntimeStatus()
         return status.runtime.state
+      }), { timeout: 10_000 }).toBe('unavailable')
+
+      await window.getByRole('button', { name: 'Services', exact: true }).click()
+      await expect(window.getByRole('heading', { name: 'Services', exact: true })).toBeVisible()
+      await window.getByRole('button', { name: 'Connect / Launch Manager' }).click()
+      await expect.poll(async () => window.evaluate(async () => {
+        const status = await window.api.mcpWorkers.getManagerRuntimeStatus()
+        return status.runtime.state
       }), { timeout: 20_000 }).toBe('managed')
 
       const runtimeStatus = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())

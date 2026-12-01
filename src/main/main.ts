@@ -220,8 +220,9 @@ if (!hasSingleInstanceLock) {
 
       runtimeInitialized = true
       createWindow()
-      void mcpWorkersManagerRuntime.startOrAttach().then((state) => {
-        if (state.state === 'blocked' || state.state === 'unavailable') {
+      // Observe an existing external Manager at startup; managed launch is an explicit Services action.
+      void mcpWorkersManagerRuntime.refreshState().then((state) => {
+        if (state.state === 'blocked') {
           console.warn('[DevKit MCPWorkers] ' + state.detail)
         }
       }).catch((error: unknown) => {

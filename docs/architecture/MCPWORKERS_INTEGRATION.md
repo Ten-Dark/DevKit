@@ -92,8 +92,8 @@ MCPWorkers remains authoritative for package, configuration, activation, recover
 ## 4.1 DevKit Runtime ownership of the Manager
 
 - Register MCPWorkers Manager as a DevKit-managed workspace component with a declared health endpoint, startup timeout, readiness check, dependencies and shutdown policy.
-- When the workspace starts, first probe the configured loopback endpoint. If a compatible healthy Manager is already running, attach to it as externally owned; do not claim process ownership.
-- If no compatible Manager is running, DevKit Runtime launches the packaged/managed Manager component and records verified process-tree ownership before treating it as managed.
+- At application startup, probe the configured loopback endpoint and attach to a compatible healthy Manager as externally owned; do not claim process ownership. Startup observation must not launch a managed sidecar implicitly.
+- If no compatible Manager is running, keep the Manager unavailable and expose the explicit Services action, Connect / Launch Manager. Only that user action may launch the configured sidecar; Runtime then verifies process-tree ownership, the API readiness probe and the shutdown-pipe handshake before reporting it as managed.
 - When the workspace stops, DevKit gracefully stops the Manager only if this Runtime session launched and owns it. If the Manager was already running externally, leave it running.
 - `ProcessObservation.identityVerified` and lifecycle ownership are separate. A healthy external Manager is represented as `state: present`, `identityVerified: false`, `ownership: external`; the Runtime may report it healthy after the HTTP readiness probe, while both the adapter and UI continue to forbid stop/unregister actions.
 - If Manager startup fails, report a degraded/unavailable workspace dependency with actionable diagnostics; do not silently fall back to direct LocalMCP/Tunnel lifecycle control.

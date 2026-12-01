@@ -87,6 +87,7 @@ export default function ServicesPage() {
   const [mcpWorkersCheckResults, setMcpWorkersCheckResults] = useState<Record<string, McpWorkersHealthCheckResult>>({})
   const [mcpWorkersRuntimeStatus, setMcpWorkersRuntimeStatus] = useState<{ dataRoot: string | null; runtime: McpWorkersManagerRuntimeState } | null>(null)
   const [mcpWorkersRuntimeBusy, setMcpWorkersRuntimeBusy] = useState(false)
+  const [mcpWorkersLaunching, setMcpWorkersLaunching] = useState(false)
   const [keepassDatabasePath, setKeepassDatabasePath] = useState('')
   const [keepassEntryPath, setKeepassEntryPath] = useState('')
   const [keepassEntries, setKeepassEntries] = useState<SecretProviderEntry[]>([])
@@ -227,6 +228,7 @@ export default function ServicesPage() {
 
   const startMcpWorkersManager = async () => {
     setMcpWorkersRuntimeBusy(true)
+    setMcpWorkersLaunching(true)
     setError(null)
     try {
       const runtime = await window.api.mcpWorkers.startManager()
@@ -236,6 +238,7 @@ export default function ServicesPage() {
       setError(cause instanceof Error ? cause.message : 'Could not start or attach to MCPWorkers Manager.')
     } finally {
       setMcpWorkersRuntimeBusy(false)
+      setMcpWorkersLaunching(false)
     }
   }
 
@@ -731,8 +734,8 @@ export default function ServicesPage() {
               <Button variant="secondary" onClick={() => void selectMcpWorkersDataRoot()} disabled={mcpWorkersRuntimeBusy}>
                 {mcpWorkersRuntimeStatus?.dataRoot ? 'Change storage folder' : 'Locate existing storage'}
               </Button>
-              <Button onClick={() => void startMcpWorkersManager()} disabled={mcpWorkersRuntimeBusy}>
-                <Play size={13} /> Connect / Launch Manager
+              <Button onClick={() => void startMcpWorkersManager()} disabled={mcpWorkersRuntimeBusy} aria-busy={mcpWorkersRuntimeBusy}>
+                {mcpWorkersLaunching ? <><Activity size={13} /> Connecting / launching…</> : <><Play size={13} /> Connect / Launch Manager</>}
               </Button>
               <Button variant="secondary" onClick={() => void stopMcpWorkersManager()} disabled={mcpWorkersRuntimeBusy || mcpWorkersRuntimeStatus?.runtime.state !== 'managed'}>
                 <CircleStop size={13} /> Shutdown DevKit-owned
