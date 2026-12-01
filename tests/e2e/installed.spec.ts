@@ -57,7 +57,7 @@ test('NSIS-installed DevKit starts and gracefully shuts down MCPWorkers using a 
     // This is the persisted result of the Services > Locate existing storage flow.
     await fs.writeFile(configPath, JSON.stringify({ schemaVersion: 1, dataRoot }), 'utf8')
 
-    const environment = { ...process.env, DEVKIT_USER_DATA_DIR: userDataDirectory, NODE_ENV: 'production' }
+    const environment = { ...process.env, DEVKIT_USER_DATA_DIR: userDataDirectory, NODE_ENV: 'production', MCPWORKERS_DAEMON_LOCK_PORT: '0' }
     delete environment.DEVKIT_MCPWORKERS_DATA_ROOT
     electronApp = await electron.launch({
       executablePath: installedExecutable,
@@ -69,7 +69,15 @@ test('NSIS-installed DevKit starts and gracefully shuts down MCPWorkers using a 
     await expect(window).toHaveTitle(/DevKit/)
     await expect.poll(async () => window.evaluate(async () => (
       (await window.api.mcpWorkers.getManagerRuntimeStatus()).runtime.state
-    )), { timeout: 30_000 }).toBe('managed')
+    )), { timeout: 10_000 }).toBe('unavailable')
+
+    await window.getByRole('button', { name: 'Services', exact: true }).click()
+    await expect(window.getByRole('heading', { name: 'Services', exact: true })).toBeVisible()
+    await window.getByRole('button', { name: 'Connect / Launch Manager' }).click()
+    await expect(window.getByRole('button', { name: 'Connect / Launch Manager' })).toBeEnabled({ timeout: 45_000 })
+    await expect.poll(async () => window.evaluate(async () => (
+      (await window.api.mcpWorkers.getManagerRuntimeStatus()).runtime.state
+    )), { timeout: 10_000 }).toBe('managed')
 
     const runtimeStatus = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())
     expect(runtimeStatus.runtime).toMatchObject({ state: 'managed', ownership: 'devkit' })

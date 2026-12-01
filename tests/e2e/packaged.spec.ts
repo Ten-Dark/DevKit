@@ -85,6 +85,7 @@ test.describe('Packaged Electron E2E', () => {
         DEVKIT_USER_DATA_DIR: userDataDir,
         NODE_ENV: 'production',
         DEVKIT_MCPWORKERS_DATA_ROOT: dataRoot,
+        MCPWORKERS_DAEMON_LOCK_PORT: '0',
       },
     })
     let managerPid: number | undefined
@@ -100,10 +101,11 @@ test.describe('Packaged Electron E2E', () => {
       await window.getByRole('button', { name: 'Services', exact: true }).click()
       await expect(window.getByRole('heading', { name: 'Services', exact: true })).toBeVisible()
       await window.getByRole('button', { name: 'Connect / Launch Manager' }).click()
+      await expect(window.getByRole('button', { name: 'Connect / Launch Manager' })).toBeEnabled({ timeout: 45_000 })
       await expect.poll(async () => window.evaluate(async () => {
         const status = await window.api.mcpWorkers.getManagerRuntimeStatus()
         return status.runtime.state
-      }), { timeout: 45_000 }).toBe('managed')
+      }), { timeout: 10_000 }).toBe('managed')
 
       const runtimeStatus = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())
       expect(runtimeStatus.runtime).toMatchObject({ state: 'managed', ownership: 'devkit' })
