@@ -1,6 +1,6 @@
 # MCPWorkers Integration — DevKit Stage 2
 
-**Status:** Stage 2 MCPWorkers API v1 integration and Runtime lifecycle acceptance are complete on Windows 11 x64. MP-05 adds a separate package-provisioning client and a Main Process approval flow; that DevKit integration remains under implementation and verification. The existing authenticated client, KeePassXC scoped-client-token resolution, Definition/Instance discovery, health checks and explicit Worker lifecycle controls remain unchanged. The Runtime supervisor attaches to a healthy external Manager or launches a configured sidecar, waits for API and shutdown-pipe readiness, and gracefully shuts down only a Manager launched by the current DevKit session. The sidecar uses Electron's embedded Node runtime; no global Node installation is needed. Development, packaged and NSIS-installed existing-data-root E2E for Stage 2 pass. Direct LocalMCP/Tunnel lifecycle controls have been retired. Stage 2 was integrated into main on 2026-11-28 via fast-forward.
+**Status:** Stage 2 MCPWorkers API v1 integration and Runtime lifecycle acceptance are complete on Windows 11 x64. MP-05 package provisioning is implemented on its isolated DevKit feature branch and passes the production build, Windows native validation, Manager sidecar lifecycle smoke test and an end-to-end test against an isolated Manager API. It is not merged or released. The end-to-end test uses a controlled test ReleaseInstaller; real upstream archive download/installation and packaged DevKit acceptance remain separate gates. The existing authenticated client, KeePassXC scoped-client-token resolution, Definition/Instance discovery, health checks and explicit Worker lifecycle controls remain unchanged. The Runtime supervisor attaches to a healthy external Manager or launches a configured sidecar, waits for API and shutdown-pipe readiness, and gracefully shuts down only a Manager launched by the current DevKit session. The sidecar uses Electron's embedded Node runtime; no global Node installation is needed. Development, packaged and NSIS-installed existing-data-root E2E for Stage 2 pass. Direct LocalMCP/Tunnel lifecycle controls have been retired. Stage 2 was integrated into main on 2026-11-28 via fast-forward.
 **Target:** DevKit Stage 2 — Unified Workspace MVP.
 **Related project:** `C:\Users\Sondr\Projects\MCPWorkers`
 **Contract:** MCPWorkers Public API v1 and Worker Contract v1.
@@ -78,7 +78,7 @@ An externally attached Manager is non-owning and cannot use DevKit's session bro
 
 ### 3.4 Package provisioning (MP-05)
 
-**Status:** DevKit integration is under implementation and verification. It uses the Manager's separately scoped Package Provisioning v1 API; it does not add a generic tool-execution route to the Manager control plane.
+**Status:** Implemented on the isolated `feat/devkit-package-provisioning` branch. Automated client/IPC/Renderer coverage and an end-to-end DevKit client ↔ isolated Manager API v1 test pass. The end-to-end test uses a controlled test ReleaseInstaller and does not download or install a real upstream Worker archive. It does not add a generic tool-execution route to the Manager control plane.
 
 Provision the dedicated client from the same Manager data root:
 
@@ -130,7 +130,7 @@ MCPWorkers remains authoritative for package installation, configuration, activa
 
 ## 6. Implementation status
 
-Stage 2 remains implemented and technically accepted on Windows 11 x64. MP-05 package-provisioning integration is being completed separately. The current feature branch includes the dedicated scoped client, authenticated provisioning API client, Main Process-only approval material, native confirmation dialog, Renderer panel and automated tests. Final MP-05 acceptance remains blocked on the complete DevKit verification/build path and end-to-end provisioning validation against the matching MCPWorkers source.
+Stage 2 remains implemented and technically accepted on Windows 11 x64. MP-05 is implemented on its isolated feature branch. The complete DevKit production build passes when pointed at the compatible MCPWorkers checkout. Windows native lifecycle/fault-injection and packaged Electron native-provider tests pass; the Manager sidecar startup/readiness/graceful-shutdown smoke test passes. The split full Vitest run reports 609 passed and one environment-dependent KeePassXC CLI test skipped. The isolated Manager API end-to-end test verifies scoped authorization, encrypted-reference persistence, exact preview, one-time approval commit, installed operation status and no Instance side effects. That test uses a controlled ReleaseInstaller. Actual download and installation of a real upstream Worker release, plus packaged/installed DevKit acceptance for MP-05, remain outstanding. No existing Manager, LocalMCP or LocalMCP-Tunnel runtime was modified.
 
 This document defines the integration contract and ownership behavior. It does not maintain a second copy of the test matrix or stage-level audit results.
 
@@ -138,7 +138,7 @@ This document defines the integration contract and ownership behavior. It does n
 
 The [Stage 2 acceptance record](STAGE_2_UNIFIED_WORKSPACE.md) is the sole source for the complete validation evidence: unit/integration tests, development and packaged E2E, NSIS-installed Runtime E2E, live API acceptance, final audit and known limitations.
 
-**Integration status:** Stage 2 was integrated into main on 2026-11-28 via fast-forward after explicit user authorization. MP-05 is a separate in-progress feature branch and has not been merged or released.
+**Integration status:** Stage 2 was integrated into main on 2026-11-28 via fast-forward after explicit user authorization. MP-05 is implemented on the separate `feat/devkit-package-provisioning` branch, anchored by commit `8670e56` with a subsequent isolated acceptance-test harness; it has not been merged or released.
 
 ## 8. Normative source documents
 
