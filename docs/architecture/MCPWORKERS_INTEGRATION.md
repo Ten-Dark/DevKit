@@ -78,7 +78,7 @@ An externally attached Manager is non-owning and cannot use DevKit's session bro
 
 ### 3.4 Package provisioning (MP-05)
 
-**Status:** Implemented on the isolated `feat/devkit-package-provisioning` branch. Automated client/IPC/Renderer coverage and an end-to-end DevKit client ↔ isolated Manager API v1 test pass. The end-to-end test uses a controlled test ReleaseInstaller and does not download or install a real upstream Worker archive. It does not add a generic tool-execution route to the Manager control plane.
+**Status:** Implemented on the isolated `feat/devkit-package-provisioning` branch. Automated client/IPC/Renderer coverage and an end-to-end DevKit client ↔ isolated Manager API v1 test pass. The end-to-end test uses the actual Manager PackageInstaller with a local fixture GitHub API/asset transport and a synthetic ZIP; it verifies archive download, digest validation, safe extraction, installed inventory, reconciliation and operation persistence after Manager restart. It does not contact GitHub or verify a real upstream Worker release. It does not add a generic tool-execution route to the Manager control plane.
 
 Provision the dedicated client from the same Manager data root:
 
@@ -130,7 +130,7 @@ MCPWorkers remains authoritative for package installation, configuration, activa
 
 ## 6. Implementation status
 
-Stage 2 remains implemented and technically accepted on Windows 11 x64. MP-05 is implemented on its isolated feature branch. The complete DevKit production build passes when pointed at the compatible MCPWorkers checkout. Windows native lifecycle/fault-injection and packaged Electron native-provider tests pass; the Manager sidecar startup/readiness/graceful-shutdown smoke test passes. The split full Vitest run reports 609 passed and one environment-dependent KeePassXC CLI test skipped. The isolated Manager API end-to-end test verifies scoped authorization, encrypted-reference persistence, exact preview, one-time approval commit, installed operation status and no Instance side effects. That test uses a controlled ReleaseInstaller. Actual download and installation of a real upstream Worker release, plus packaged/installed DevKit acceptance for MP-05, remain outstanding. No existing Manager, LocalMCP or LocalMCP-Tunnel runtime was modified.
+Stage 2 remains implemented and technically accepted on Windows 11 x64. MP-05 is implemented on its isolated feature branch. The complete DevKit production build passes when pointed at the compatible MCPWorkers checkout. Windows native lifecycle/fault-injection and packaged Electron native-provider tests pass; the Manager sidecar startup/readiness/graceful-shutdown smoke test passes. The split full Vitest run reports 609 passed and one environment-dependent KeePassXC CLI test skipped. The isolated Manager API end-to-end test verifies scoped authorization, encrypted-reference persistence, exact preview, one-time approval commit, actual PackageInstaller archive download/extraction through a local fixture transport, installed inventory, reconciliation, operation persistence after Manager restart and no Instance side effects. The test uses a synthetic release/archive and does not contact GitHub. Download and installation of a real upstream Worker release, plus packaged/installed DevKit acceptance for MP-05, remain outstanding. No existing Manager, LocalMCP or LocalMCP-Tunnel runtime was modified.
 
 This document defines the integration contract and ownership behavior. It does not maintain a second copy of the test matrix or stage-level audit results.
 

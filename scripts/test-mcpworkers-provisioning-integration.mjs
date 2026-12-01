@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -26,6 +27,7 @@ const [
   { ExternalClientStore },
   { AdapterRegistry },
   { WorkerDefinitionSchema },
+  { PackageInstaller },
 ] = await Promise.all([
   import(pathToFileURL(path.join(devKitRoot, 'src', 'main', 'integrations', 'mcpworkers-client.ts')).href),
   import(pathToFileURL(path.join(managerSource, 'api', 'server.ts')).href),
@@ -33,14 +35,67 @@ const [
   import(pathToFileURL(path.join(managerSource, 'external-clients.ts')).href),
   import(pathToFileURL(path.join(managerSource, 'adapters', 'registry.ts')).href),
   import(pathToFileURL(path.join(managerSource, 'contracts.ts')).href),
+  import(pathToFileURL(path.join(managerSource, 'package-installer.ts')).href),
 ])
+
+function crc32(data) {
+  let crc = 0xffffffff
+  for (const byte of data) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0)
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+function makeZip(filePath, content) {
+  const name = Buffer.from(filePath, 'utf8')
+  const checksum = crc32(content)
+  const localHeader = Buffer.alloc(30)
+  localHeader.writeUInt32LE(0x04034b50, 0)
+  localHeader.writeUInt16LE(20, 4)
+  localHeader.writeUInt32LE(checksum, 14)
+  localHeader.writeUInt32LE(content.length, 18)
+  localHeader.writeUInt32LE(content.length, 22)
+  localHeader.writeUInt16LE(name.length, 26)
+
+  const centralHeader = Buffer.alloc(46)
+  centralHeader.writeUInt32LE(0x02014b50, 0)
+  centralHeader.writeUInt16LE(0x0314, 4)
+  centralHeader.writeUInt16LE(20, 6)
+  centralHeader.writeUInt32LE(checksum, 16)
+  centralHeader.writeUInt32LE(content.length, 20)
+  centralHeader.writeUInt32LE(content.length, 24)
+  centralHeader.writeUInt16LE(name.length, 28)
+  centralHeader.writeUInt32LE((0o100644 << 16) >>> 0, 38)
+
+  const centralDirectory = Buffer.concat([centralHeader, name])
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(1, 8)
+  end.writeUInt16LE(1, 10)
+  end.writeUInt32LE(centralDirectory.length, 12)
+  end.writeUInt32LE(localHeader.length + name.length + content.length, 16)
+
+  return Buffer.concat([localHeader, name, content, centralDirectory, end])
+}
+
+function sha256(value) {
+  return createHash('sha256').update(value).digest('hex')
+}
+
+function httpResponse(body, url = '', headers = {}) {
+  const response = new Response(body, { status: 200, headers })
+  Object.defineProperty(response, 'url', { value: url })
+  return response
+}
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'devkit-mcpworkers-provisioning-e2e-'))
 const rootToken = 'e'.repeat(64)
 const target = { os: process.platform, arch: process.arch }
-const manifestSha256 = 'a'.repeat(64)
-const archiveSha256 = 'b'.repeat(64)
 const commitSha = 'c'.repeat(40)
+const entryContent = Buffer.from('export const worker = "devkit-provisioning-e2e";\n')
+const archive = makeZip('dist/index.js', entryContent)
+const archiveSha256 = sha256(archive)
 const definition = WorkerDefinitionSchema.parse({
   id: 'devkit-e2e-worker',
   name: 'DevKit Provisioning E2E Worker',
@@ -62,14 +117,30 @@ const manifest = {
   target,
   runtime: { node: { minVersion: '20.0.0', maxExclusive: '30.0.0' } },
   entrypoints: { main: 'dist/index.js' },
-  archive: { fileName: 'devkit-e2e-worker-1.2.3.zip', format: 'zip', size: 10, sha256: archiveSha256 },
-  files: [{ path: 'dist/index.js', size: 1, sha256: 'd'.repeat(64) }],
+  archive: {
+    fileName: 'devkit-e2e-worker-1.2.3.zip',
+    format: 'zip',
+    size: archive.length,
+    sha256: archiveSha256,
+  },
+  files: [{ path: 'dist/index.js', size: entryContent.length, sha256: sha256(entryContent) }],
 }
+const manifestBytes = Buffer.from(JSON.stringify(manifest))
+const manifestSha256 = sha256(manifestBytes)
 
 let api
 let client
 let clientToken
 let installCalls = 0
+const rootStorePath = path.join(root, 'devkit', 'mcpworkers-provisioning-connection.json')
+const reference = {
+  providerId: 'keepassxc',
+  reference: {
+    databasePath: path.join(root, 'test-vault.kdbx'),
+    entryPath: 'Dev Secrets / MCPWorkers / DevKit Package Provisioning',
+    attribute: 'Password',
+  },
+}
 
 try {
   const registry = new RegistryStore(path.join(root, 'registry', 'registry.json'))
@@ -84,28 +155,66 @@ try {
   clientToken = provisionClient.token
   assert.match(clientToken, /^[a-f0-9]{64}$/i)
 
+  const fetcher = async (input, init) => {
+    const requestUrl = new URL(String(input))
+    const url = requestUrl.toString()
+    const authorization = new Headers(init?.headers).get('authorization')
+
+    if (requestUrl.hostname === 'api.github.com') {
+      assert.equal(authorization, 'Bearer test-github-token')
+    } else if (requestUrl.hostname === 'release-assets.githubusercontent.com') {
+      assert.equal(authorization, null)
+    }
+
+    if (requestUrl.pathname.includes('/releases/tags/')) {
+      return httpResponse(JSON.stringify({
+        tag_name: manifest.releaseTag,
+        draft: false,
+        prerelease: false,
+        assets: [
+          { name: 'worker-release.json', url: 'https://api.github.com/repos/fixture/devkit-e2e-worker/releases/assets/1', size: manifestBytes.length },
+          { name: manifest.archive.fileName, url: 'https://api.github.com/repos/fixture/devkit-e2e-worker/releases/assets/2', size: archive.length },
+        ],
+      }), url)
+    }
+    if (requestUrl.pathname.includes('/git/ref/tags/')) {
+      return httpResponse(JSON.stringify({ object: { type: 'commit', sha: commitSha } }), url)
+    }
+    if (requestUrl.pathname.endsWith('/releases/assets/1')) {
+      return new Response(null, { status: 302, headers: { location: 'https://release-assets.githubusercontent.com/worker-release.json' } })
+    }
+    if (requestUrl.hostname === 'release-assets.githubusercontent.com' && requestUrl.pathname.endsWith('/worker-release.json')) {
+      return httpResponse(manifestBytes, url)
+    }
+    if (requestUrl.pathname.endsWith('/releases/assets/2')) {
+      return new Response(null, { status: 302, headers: { location: 'https://release-assets.githubusercontent.com/package.zip' } })
+    }
+    if (requestUrl.hostname === 'release-assets.githubusercontent.com' && requestUrl.pathname.endsWith('/package.zip')) {
+      return httpResponse(new Uint8Array(archive), url, { 'content-length': String(archive.length) })
+    }
+    throw new Error('Unexpected fixture GitHub request: ' + url)
+  }
+
+  const secretResolver = {
+    async getSecret(request) {
+      assert.equal(request.workerId, definition.id)
+      assert.equal(request.credentialId, 'github-release-token')
+      assert.equal(request.requireExplicitSecretRef, true)
+      return 'test-github-token'
+    },
+  }
+  const packageInstaller = new PackageInstaller(secretResolver)
   const releaseInstaller = {
-    inspectFromGitHubRelease: async () => manifest,
+    inspectFromGitHubRelease: (...args) => packageInstaller.inspectFromGitHubRelease(...args, fetcher),
+    inspectFromGitHubReleaseWithIdentity: (...args) => packageInstaller.inspectFromGitHubReleaseWithIdentity(...args, fetcher),
     installFromGitHubRelease: async () => {
       throw new Error('Legacy root installer must not be used by the provisioning API.')
     },
-    inspectFromGitHubReleaseWithIdentity: async (_definition, tag) => {
-      assert.equal(tag, manifest.releaseTag)
-      return { manifest, manifestSha256 }
-    },
-    installFromGitHubReleaseExpected: async (_definition, tag, packagesRoot, expected) => {
+    installFromGitHubReleaseExpected: async (...args) => {
       installCalls += 1
-      assert.equal(tag, manifest.releaseTag)
-      assert.match(expected.transactionId, /^[0-9a-f-]{36}$/i)
-      return {
-        workerId: definition.id,
-        version: manifest.version,
-        installRoot: path.join(packagesRoot, definition.id, manifest.version),
-        fileCount: manifest.files.length,
-        totalBytes: manifest.files.reduce((sum, file) => sum + file.size, 0),
-        commitSha,
-      }
+      return packageInstaller.installFromGitHubReleaseExpected(...args, fetcher)
     },
+    reconcileProvisioningOperation: (...args) => packageInstaller.reconcileProvisioningOperation(...args, fetcher),
   }
 
   const adapters = new AdapterRegistry()
@@ -116,52 +225,34 @@ try {
     healthCheck: async () => ({ state: 'unknown', checkedAt: new Date().toISOString(), latencyMs: 0, checks: [], capabilities: [] }),
   })
 
-  api = await startApiServer(
-    registry,
-    rootToken,
-    adapters,
-    0,
-    5_000,
-    releaseInstaller,
-    clients,
-  )
-  const baseUrl = api.addresses.find((address) => address.startsWith('http://127.0.0.1:'))
-  assert.ok(baseUrl, 'Manager must bind to an ephemeral IPv4 loopback port')
-
-  const secretProviders = {
-    resolve: async (reference) => {
-      assert.equal(reference.providerId, 'keepassxc')
-      assert.equal(reference.reference.entryPath, 'Dev Secrets / MCPWorkers / DevKit Package Provisioning')
-      return clientToken
-    },
-    clearSession: () => undefined,
-  }
-  const secretStore = {
-    encrypt: (value) => 'test-encrypted:' + Buffer.from(value).toString('base64'),
-    decrypt: (value) => Buffer.from(value.slice('test-encrypted:'.length), 'base64').toString('utf8'),
-  }
-  client = new McpWorkersClient({
+  const startManager = () => startApiServer(registry, rootToken, adapters, 0, 5_000, releaseInstaller, clients)
+  const makeClient = (baseUrl) => new McpWorkersClient({
     baseUrl,
     timeoutMs: 2_500,
-    secretProviders,
-    storePath: path.join(root, 'devkit', 'mcpworkers-provisioning-connection.json'),
-    secretStore,
+    secretProviders: {
+      resolve: async (selectedReference) => {
+        assert.equal(selectedReference.providerId, 'keepassxc')
+        assert.equal(selectedReference.reference.entryPath, reference.reference.entryPath)
+        return clientToken
+      },
+      clearSession: () => undefined,
+    },
+    storePath: rootStorePath,
+    secretStore: {
+      encrypt: (value) => 'test-encrypted:' + Buffer.from(value).toString('base64'),
+      decrypt: (value) => Buffer.from(value.slice('test-encrypted:'.length), 'base64').toString('utf8'),
+    },
   })
 
-  const reference = {
-    providerId: 'keepassxc',
-    reference: {
-      databasePath: path.join(root, 'test-vault.kdbx'),
-      entryPath: 'Dev Secrets / MCPWorkers / DevKit Package Provisioning',
-      attribute: 'Password',
-    },
-  }
+  api = await startManager()
+  let baseUrl = api.addresses.find((address) => address.startsWith('http://127.0.0.1:'))
+  assert.ok(baseUrl, 'Manager must bind to an ephemeral IPv4 loopback port')
 
+  client = makeClient(baseUrl)
   const connection = await client.connect(reference, 'test-only-unlock')
   assert.equal(connection.state, 'connected')
 
-  const connectionFile = path.join(root, 'devkit', 'mcpworkers-provisioning-connection.json')
-  const storedConnection = await readFile(connectionFile, 'utf8')
+  const storedConnection = await readFile(rootStorePath, 'utf8')
   assert.equal(storedConnection.includes(clientToken), false, 'DevKit must persist only the encrypted reference, never the token')
 
   const snapshot = await client.getSnapshot()
@@ -203,11 +294,26 @@ try {
   const installed = await client.commitPreparedPackageProvisioning(preview.id)
   assert.equal(installed.state, 'installed')
   assert.equal(installed.result?.packageRef, definition.id + '@' + manifest.version)
+  assert.equal(installed.result?.fileCount, 1)
+  assert.equal(installed.result?.totalBytes, entryContent.length)
+  assert.equal(installed.result?.commitSha, commitSha)
   assert.equal(installCalls, 1)
 
-  const status = await client.getPackageProvisioningOperation(preview.id)
-  assert.equal(status.state, 'installed')
-  assert.equal('installRoot' in (status.result ?? {}), false)
+  const packageEntry = path.join(root, 'packages', definition.id, manifest.version, 'dist', 'index.js')
+  assert.equal(await readFile(packageEntry, 'utf8'), entryContent.toString())
+  const installedStatus = await client.getPackageProvisioningOperation(preview.id)
+  assert.equal(installedStatus.state, 'installed')
+  assert.equal('installRoot' in (installedStatus.result ?? {}), false)
+
+  const reconciliation = await packageInstaller.reconcileProvisioningOperation(
+    definition,
+    manifest.releaseTag,
+    path.join(root, 'packages'),
+    { operationId: preview.id, version: manifest.version, manifestSha256, archiveSha256 },
+    fetcher,
+  )
+  assert.equal(reconciliation.status, 'installed')
+  if (reconciliation.status === 'installed') assert.equal(reconciliation.result.commitSha, commitSha)
 
   const afterInstall = await client.getSnapshot()
   assert.deepEqual(afterInstall.instances, [], 'Package installation must not register or start a Worker Instance')
@@ -216,7 +322,21 @@ try {
   assert.equal(operationStore.includes(clientToken), false)
   assert.equal(operationStore.includes(rootToken), false)
 
-  process.stdout.write('DevKit McpWorkersClient ↔ isolated Manager API v1 Package Provisioning E2E passed: scoped auth, encrypted reference, preview, approval commit, installed result, no Instance side effects.\n')
+  await client.disconnect()
+  client = null
+  await api.close()
+  api = null
+
+  api = await startManager()
+  baseUrl = api.addresses.find((address) => address.startsWith('http://127.0.0.1:'))
+  assert.ok(baseUrl, 'Restarted Manager must bind to an ephemeral IPv4 loopback port')
+  client = makeClient(baseUrl)
+  await client.connect(reference, 'test-only-unlock')
+  const afterRestart = await client.getPackageProvisioningOperation(preview.id)
+  assert.equal(afterRestart.state, 'installed', 'Manager must preserve the terminal operation after restart')
+  assert.deepEqual((await client.getSnapshot()).instances, [])
+
+  process.stdout.write('DevKit McpWorkersClient ↔ isolated Manager API v1 Package Provisioning E2E passed: scoped auth, encrypted reference, exact preview, one-time approval, real PackageInstaller fixture download/extraction, verified inventory, reconciliation, durable restart and no Instance side effects.\n')
 } finally {
   if (client) await client.disconnect().catch(() => undefined)
   if (api) await api.close()
