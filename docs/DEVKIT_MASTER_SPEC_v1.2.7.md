@@ -1,6 +1,6 @@
 # DevKit — Master Product & Architecture Specification
 
-**Canonical project brief:** v1.2.6
+**Canonical project brief:** v1.2.7
 **Last structural review:** 2026-12-02
 **Status:** Active
 **Repository:** https://github.com/Ten-Dark/DevKit
@@ -189,7 +189,7 @@ F-09 Color Converter & Palette is implemented as the first Stage 3 vertical slic
 
 ## 7. AI Agent Development Infrastructure
 
-The accepted target architecture separates DevKit as the user-facing Control Plane, Multi-AI Aggregator as the collective intelligence/orchestration owner, and MCPWorkers as the Worker provisioning/runtime owner. MCPWorkers Tool Router v1 is now implemented as a separate data-plane process for authenticated loopback HTTP Worker endpoints, but Aggregator consumer integration and a real Worker pilot remain pending. The complete Plan/Code workflow is not an implemented end-to-end capability or part of Stage 2 acceptance.
+The accepted target architecture separates DevKit as the user-facing Control Plane, Multi-AI Aggregator as the collective intelligence/orchestration owner, and MCPWorkers as the Worker provisioning/runtime owner. MCPWorkers Tool Router v1 is implemented as a separate data-plane process for authenticated loopback HTTP Worker endpoints. The Aggregator's profile-scoped MCP client is now present on its `main` branch (commit `e90634e`); a live authenticated Worker pilot and complete execution handoff remain pending. The complete Plan/Code workflow is not an implemented end-to-end capability or part of Stage 2 acceptance.
 
 Every task explicitly selects one of two modes:
 - **Plan Mode:** configured models collectively analyze the request; a Final Agent synthesizes one coherent answer/plan and returns it to the user. No Worker handoff or tool execution occurs.
@@ -204,12 +204,12 @@ Core rules:
 - Plan Mode is non-executing: no Worker handoff, MCP tool invocation or project mutation.
 - Code Mode is not unrestricted execution. The Final Agent hands off a structured execution brief only after synthesis; the selected Worker receives only capabilities and Skills assigned by the project Agent Profile and task policy.
 - Route execution to the Worker associated with the selected execution agent/provider and approved profile. If no compatible Worker or transport exists, fail closed; do not silently substitute another Worker.
-- Tool Router v1 enforces caller identity and per-caller tool allowlists but does not carry project/profile identity. Until a versioned project-scope contract exists, the trusted consumer must use a distinct caller credential and explicit allowlist per project/profile; never share one caller token across projects.
+- Tool Router v1 enforces caller identity and per-caller tool allowlists but does not carry project/profile identity. The Aggregator client isolates sessions and caller tokens by Agent Profile; secure caller-token provisioning/resolution and authenticated real Worker E2E remain open acceptance items.
 - Worker results and verification evidence return to Aggregator for bounded review and one final report.
 - DevKit owns MCP/Skills catalogues, provenance, review state, project assignment and permission intent. MCPWorkers owns supported MCP Worker package acquisition/installation and Worker runtime lifecycle through its own contracts. DevKit must not download packages into or mutate MCPWorkers private directories.
 - MCPWorkers package provisioning requires a separately versioned/authorized contract. Public API v1 remains a Worker control API and does not provide generic package installation or MCP tool transport; Tool Router v1 is a separate process and contract, not an API v1 route.
 - Skills remain separate from MCP servers. DevKit owns the Skills Library and retrieves/stores reviewed Skill packages after explicit approval. Aggregator receives approved instruction Skills in Final Agent context; runtime-dependent assets may be provisioned only through an explicit contract with their owning runtime. A Worker must not self-discover or fetch arbitrary Skills.
-- Project Agent Profiles declare capabilities, execution agent/provider, compatible Worker IDs, client targets and logical secret references; never store resolved credentials.
+- Agent Profile schema v1 and bounded app-local persistence are implemented in DevKit (PR #33). IPC/UI, migration/lifecycle management, secret provisioning/resolution and Aggregator synchronization remain pending.
 - Preserve existing LocalMCP and LocalMCP-Tunnel installations and user-linked configurations.
 - Model agreement is not proof of correctness; deterministic checks and execution evidence remain authoritative.
 
@@ -326,7 +326,7 @@ Before adding a new document, first check whether its content belongs in an exis
 **Revision note — 2026-11-29:** Corrected the Stage 2 integration status and clarified autonomous implementation-agent delivery permissions. No product acceptance scope or runtime ownership contract was changed.
 
 **Revision note — 2026-11-30:** Added the Project Guide entry point and documented the proposed ownership split between DevKit, Multi-AI Aggregator, MCPWorkers and the browser adapter. Updated AI orchestration, MCP transport and delivery planning documents. The new cross-project architecture remains proposed; no runtime feature or product acceptance status was changed.
-
+**Revision note — 2026-12-02 (v1.2.7):** Recorded the Aggregator's profile-scoped Tool Router MCP client on `main` and DevKit Agent Profile schema v1/app-local store merged in PR #33. Clarified that secret provisioning, IPC/UI, lifecycle integration and authenticated real Worker E2E remain incomplete; no complete Plan/Code execution workflow is claimed.
 
 **Revision note — 2026-12-01 (v1.2.4):** Incorporated the approved UX/UI principles and audit source, recorded F-09 as implemented and locally verified, and clarified that GitHub Actions must not be used for routine validation. PR #24 was subsequently merged into main at b6fb706.
 
