@@ -152,8 +152,10 @@ A reachable API is not presented as proof of authenticated access or healthy Wor
 | Resolved | Overview | Storage summary showed “Not connected” when both status IPC reads had failed, conflating unavailable telemetry with a confirmed disconnected state | Track Storage and Karakeep read failures separately; show “Unavailable” and a retry hint when status cannot be read, while preserving “Not connected” only when both reads succeed and return no source |
 | Resolved | Documentation | The uploaded brief referenced Master Spec v1.1.1 and the audit had conflicting v1.2.2/v1.2.3 links | Canonicalized the active specification as v1.2.4, archived v1.2.3 and updated active inbound links |
 | P2 | Overview | Overview is currently a small status-and-tools landing page, not a full workspace activity view | Add only real events and project/workflow information when corresponding APIs exist |
-| P2 | MCP & Integrations | Library discovery, saved connections, trust and runtime ownership need a page-level IA review | Review actual routes, schemas and connection states before regrouping |
-| P2 | Storage | Provider connection status and read-only boundaries need a consistent provider hierarchy | Review actual provider contracts and empty/error states |
+| Resolved (slice) | MCP & Integrations | Page copy implied MCPWorkers owned all MCP connections, and initial empty states appeared before Registry, saved connections and desktop integration status requests had completed | Explicitly distinguish MCPWorkers-owned LocalMCP Worker Instances from DevKit-managed saved MCP connections; show independent loading and unavailable states for the three initial data sources |
+| P2 | MCP & Integrations | Broader library discovery, saved-connection, trust and runtime-ownership IA still needs a page-level review | Continue reviewing actual routes, schemas and connection states before regrouping |
+| Resolved (slice) | Storage | Failed Karakeep status reads looked like confirmed disconnection; initial local-folder loading looked like a confirmed empty state; KeePassXC references had machine-specific defaults | Distinguish unavailable from disconnected, provide a status retry, show initial local-folder loading, handle refresh failures and leave credential references blank until configured |
+| P2 | Storage | Provider hierarchy and broader read-only boundaries still need a consistent page-level review | Continue reviewing actual provider contracts and all empty/error states |
 | P2 | Settings | Settings grouping and duplicate configuration surfaces need a focused review | Inventory settings sections and IPC ownership before moving fields |
 | P2 | Global interactions | Command palette, confirmation dialogs, loading and error feedback need cross-page consistency review | Add reusable patterns only where multiple pages demonstrate the same need |
 | P2 | Responsive | Current unit tests do not prove real layout behavior at multiple Electron window sizes | Perform manual or Playwright visual checks at wide, medium and narrow desktop sizes |
@@ -166,7 +168,9 @@ A reachable API is not presented as proof of authenticated access or healthy Wor
 - Sidebar component tests: **3 passed**.
 - Services page tests: **20 passed**.
 - Combined focused tests: **23 passed**.
-- Full repository suite after this slice: **614 passed, 7 skipped across 60 files**.
+- Focused Storage and MCP & Integrations UI tests: **26/26 passed** after status semantics, ownership copy and initial loading/error-state changes.
+- Full repository suite after this slice: **620 passed, 7 skipped across 60 files**.
+
 - Focused Overview and Services UI tests: **44/44 passed** after the registration-guidance and Storage status semantics slice.
 - ESLint for the touched renderer files: passed.
 - TypeScript `tsc --noEmit`: passed.
@@ -197,7 +201,7 @@ No claim of WCAG conformance is made.
 ## 8. Next implementation order
 
 1. Complete Services destructive-action and error-recovery review; the registration-guidance issue is resolved.
-2. Review MCP & Integrations and Storage against their actual data contracts; Overview's failed-read state semantics are resolved.
+2. Continue the broader MCP & Integrations and Storage IA review; the ownership, initial-loading and failed-read semantics covered by this slice are resolved.
 3. Consolidate semantic status tokens and reusable interaction patterns based on repeated use.
 4. Review Settings and developer utilities.
 5. Perform multi-size visual, keyboard and packaged-app validation.
@@ -208,7 +212,9 @@ The next changes should continue as small, verified vertical slices. This report
 ## 9. Latest implementation slice — 2026-12-02
 
 - Services registration now presents the forceful Windows stop behavior as a visible pre-registration warning. Low-level execution constraints are available under a native `details` disclosure; the warning itself is not hidden.
-- Overview now distinguishes failed Storage/Karakeep status reads from a successful read that confirms no source is connected. If one source is connected while the other read fails, the card retains the known connected source and flags the incomplete status.
+- Overview distinguishes failed Storage/Karakeep status reads from a successful read that confirms no source is connected. If one source is connected while the other read fails, the card retains the known connected source and flags the incomplete status.
+- Storage shows `Unavailable` when Karakeep status cannot be read, offers a retry, handles local refresh failures, waits for initial local-folder status, and no longer pre-populates KeePassXC references with machine-specific paths.
+- MCP & Integrations identifies MCPWorkers ownership narrowly as LocalMCP / LocalMCP Tunnel Worker Instances, while saved connections are explicitly DevKit-managed. Registry, saved-connection and desktop-integration initial loading and failed-read states no longer masquerade as confirmed empty results.
 - No backend contracts, lifecycle operations, data ownership, or service process behavior changed.
-- Verification: Home 17/17 and Services 27/27 focused tests; touched-file ESLint and repository TypeScript checks passed.
-- Still outstanding: destructive-action/error-recovery review across Services, full MCP & Integrations and Storage IA review, multi-size visual walkthrough, keyboard walkthrough, and formal accessibility conformance audit.
+- Verification: Home 17/17 and Services 27/27 focused tests; Storage and MCP & Integrations 26/26; full repository suite 620 passed / 7 skipped; ESLint and TypeScript passed.
+- Still outstanding: destructive-action/error-recovery review across Services, broader MCP & Integrations and Storage IA review, multi-size visual walkthrough, keyboard walkthrough, and formal accessibility conformance audit.

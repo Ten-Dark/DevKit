@@ -99,7 +99,7 @@ describe('MCP & Integrations page', () => {
     expect(screen.getByText('Multi-AI Aggregator')).toBeTruthy()
     expect(screen.queryByText('LocalMCP')).toBeNull()
     expect(screen.queryByText('LocalMCP Tunnel')).toBeNull()
-    expect(screen.getByText(/MCP servers and Worker lifecycle are managed by MCPWorkers/)).toBeTruthy()
+    expect(screen.getByText(/LocalMCP and LocalMCP Tunnel Worker Instances are managed by MCPWorkers; saved MCP connections below are managed by DevKit/)).toBeTruthy()
     expect(api.mcp.searchRegistry).toHaveBeenCalledWith('')
   })
 
@@ -213,6 +213,8 @@ describe('MCP & Integrations page', () => {
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('Registry service unavailable')
     expect(screen.getByText('Official MCP Registry')).toBeTruthy()
+    expect(screen.getByText('Registry results unavailable. Refresh to retry.')).toBeTruthy()
+    expect(screen.queryByText('No MCP servers found.')).toBeNull()
   })
 
   it('keeps Registry controls usable while desktop integration status is pending', async () => {
@@ -222,6 +224,33 @@ describe('MCP & Integrations page', () => {
     expect(await screen.findByText('Filesystem MCP')).toBeTruthy()
     expect(screen.getByPlaceholderText('Search servers — e.g. filesystem, github, database')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy()
+  })
+
+  it('keeps the Installed empty state hidden while saved connections are loading', async () => {
+    api.mcp.listConnections.mockReturnValue(new Promise(() => undefined))
+    render(<McpLibraryPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /My MCPs/ }))
+    expect(screen.getByText('Loading saved MCP connections…')).toBeTruthy()
+    expect(screen.queryByText('No MCP connections saved.')).toBeNull()
+  })
+
+  it('shows a saved-connections error instead of a false empty state', async () => {
+    api.mcp.listConnections.mockRejectedValue(new Error('Saved connections request failed'))
+    render(<McpLibraryPage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /My MCPs/ }))
+    expect(await screen.findByText('Saved connections request failed')).toBeTruthy()
+    expect(await screen.findByText('Saved MCP connections unavailable. Refresh to retry.')).toBeTruthy()
+    expect(screen.queryByText('No MCP connections saved.')).toBeNull()
+  })
+
+  it('keeps Registry empty state hidden while its initial request is pending', () => {
+    api.mcp.searchRegistry.mockReturnValue(new Promise(() => undefined))
+    render(<McpLibraryPage />)
+
+    expect(screen.getByText('Loading Registry entries…')).toBeTruthy()
+    expect(screen.queryByText('No MCP servers found.')).toBeNull()
   })
 
   it('submits stdio environment credentials from an uncontrolled field and clears them after save', async () => {
