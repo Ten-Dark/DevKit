@@ -91,43 +91,86 @@ function httpResponse(body, url = '', headers = {}) {
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'devkit-mcpworkers-provisioning-e2e-'))
 const rootToken = 'e'.repeat(64)
-const target = { os: process.platform, arch: process.arch }
-const commitSha = 'c'.repeat(40)
-const entryContent = Buffer.from('export const worker = "devkit-provisioning-e2e";\n')
-const archive = makeZip('dist/index.js', entryContent)
-const archiveSha256 = sha256(archive)
-const definition = WorkerDefinitionSchema.parse({
-  id: 'devkit-e2e-worker',
-  name: 'DevKit Provisioning E2E Worker',
-  definitionVersion: '1.0.0',
-  contractVersion: '^1.0.0',
-  source: { type: 'github-release', repository: 'fixture/devkit-e2e-worker', tagPrefix: 'fixture-v' },
-  platforms: [target.os + '-' + target.arch],
-  capabilities: ['mcp.tools'],
-  permissions: ['network.loopback'],
-})
-const manifest = {
-  schemaVersion: 1,
-  workerId: definition.id,
-  version: '1.2.3',
-  workerContractVersion: '1',
-  releaseTag: 'fixture-v1.2.3',
-  source: { type: 'github-release', repository: 'fixture/devkit-e2e-worker' },
-  build: { commitSha, builtAt: new Date().toISOString() },
-  target,
-  runtime: { node: { minVersion: '20.0.0', maxExclusive: '30.0.0' } },
-  entrypoints: { main: 'dist/index.js' },
-  archive: {
-    fileName: 'devkit-e2e-worker-1.2.3.zip',
-    format: 'zip',
-    size: archive.length,
-    sha256: archiveSha256,
-  },
-  files: [{ path: 'dist/index.js', size: entryContent.length, sha256: sha256(entryContent) }],
-}
-const manifestBytes = Buffer.from(JSON.stringify(manifest))
-const manifestSha256 = sha256(manifestBytes)
+const realReleaseDir = process.env.MCPWORKERS_REAL_RELEASE_DIR
+let target
+let commitSha
+let entryContent
+let archive
+let archiveSha256
+let definition
+let manifest
+let manifestBytes
 
+if (realReleaseDir) {
+  manifestBytes = await readFile(path.join(realReleaseDir, 'worker-release.json'))
+  manifest = JSON.parse(manifestBytes.toString('utf8'))
+  archive = await readFile(path.join(realReleaseDir, 'worker-localmcp-0.3.10-win32-x64.zip'))
+  target = manifest.target
+  commitSha = manifest.build.commitSha
+  archiveSha256 = sha256(archive)
+  assert.equal(sha256(manifestBytes), 'ea0d9b37a00ec47fcc9182040bd14ccdee26254fbd85fcabdbd1adb591972770')
+  assert.equal(archiveSha256, '9e216c51af69bf3e2fbb05fb184c218c9dfc6e93485234ccc2a2abd45daf1cfb')
+  assert.equal(manifest.releaseTag, 'localmcp-v0.3.10')
+  assert.equal(manifest.source.repository, 'Ten-Dark/MCPWorkers')
+  assert.equal(target.os, process.platform)
+  assert.equal(target.arch, process.arch)
+  definition = WorkerDefinitionSchema.parse({
+    id: manifest.workerId,
+    name: 'LocalMCP',
+    definitionVersion: '1.0.0',
+    contractVersion: '^1.0.0',
+    source: { type: 'github-release', repository: manifest.source.repository, tagPrefix: 'localmcp-' },
+    platforms: [target.os + '-' + target.arch],
+    capabilities: ['mcp.tools'],
+    permissions: [],
+  })
+} else {
+  target = { os: process.platform, arch: process.arch }
+  commitSha = 'c'.repeat(40)
+  entryContent = Buffer.from('export const worker = "devkit-provisioning-e2e";\n')
+  archive = makeZip('dist/index.js', entryContent)
+  archiveSha256 = sha256(archive)
+  definition = WorkerDefinitionSchema.parse({
+    id: 'devkit-e2e-worker',
+    name: 'DevKit Provisioning E2E Worker',
+    definitionVersion: '1.0.0',
+    contractVersion: '^1.0.0',
+    source: { type: 'github-release', repository: 'fixture/devkit-e2e-worker', tagPrefix: 'fixture-v' },
+    platforms: [target.os + '-' + target.arch],
+    capabilities: ['mcp.tools'],
+    permissions: ['network.loopback'],
+  })
+  manifest = {
+    schemaVersion: 1,
+    workerId: definition.id,
+    version: '1.2.3',
+    workerContractVersion: '1',
+    releaseTag: 'fixture-v1.2.3',
+    source: { type: 'github-release', repository: 'fixture/devkit-e2e-worker' },
+    build: { commitSha, builtAt: new Date().toISOString() },
+    target,
+    runtime: { node: { minVersion: '20.0.0', maxExclusive: '30.0.0' } },
+    entrypoints: { main: 'dist/index.js' },
+    archive: {
+      fileName: 'devkit-e2e-worker-1.2.3.zip',
+      format: 'zip',
+      size: archive.length,
+      sha256: archiveSha256,
+    },
+    files: [{ path: 'dist/index.js', size: entryContent.length, sha256: sha256(entryContent) }],
+  }
+  manifestBytes = Buffer.from(JSON.stringify(manifest))
+}
+const manifestSha256 = sha256(manifestBytes)
+const expectedFileCount = manifest.files.length
+const expectedTotalBytes = manifest.files.reduce((total, file) => total + file.size, 0)
+if (realReleaseDir) {
+  assert.equal(expectedFileCount, 3701)
+  assert.equal(expectedTotalBytes, 17722614)
+}
+const expectedEntrypointPath = manifest.entrypoints.main ?? manifest.entrypoints.agent ?? Object.values(manifest.entrypoints)[0]
+const expectedEntrypoint = manifest.files.find((file) => file.path === expectedEntrypointPath)
+assert.ok(expectedEntrypoint, 'Manifest main entrypoint must be present in its immutable inventory')
 let api
 let client
 let clientToken
@@ -294,13 +337,15 @@ try {
   const installed = await client.commitPreparedPackageProvisioning(preview.id)
   assert.equal(installed.state, 'installed')
   assert.equal(installed.result?.packageRef, definition.id + '@' + manifest.version)
-  assert.equal(installed.result?.fileCount, 1)
-  assert.equal(installed.result?.totalBytes, entryContent.length)
+  assert.equal(installed.result?.fileCount, expectedFileCount)
+  assert.equal(installed.result?.totalBytes, expectedTotalBytes)
   assert.equal(installed.result?.commitSha, commitSha)
   assert.equal(installCalls, 1)
 
-  const packageEntry = path.join(root, 'packages', definition.id, manifest.version, 'dist', 'index.js')
-  assert.equal(await readFile(packageEntry, 'utf8'), entryContent.toString())
+  const packageEntry = path.join(root, 'packages', definition.id, manifest.version, ...expectedEntrypoint.path.split('/'))
+  const packageEntryBytes = await readFile(packageEntry)
+  assert.equal(packageEntryBytes.length, expectedEntrypoint.size)
+  assert.equal(sha256(packageEntryBytes), expectedEntrypoint.sha256)
   const installedStatus = await client.getPackageProvisioningOperation(preview.id)
   assert.equal(installedStatus.state, 'installed')
   assert.equal('installRoot' in (installedStatus.result ?? {}), false)
@@ -336,6 +381,7 @@ try {
   assert.equal(afterRestart.state, 'installed', 'Manager must preserve the terminal operation after restart')
   assert.deepEqual((await client.getSnapshot()).instances, [])
 
+  process.stdout.write('Acceptance input: ' + (realReleaseDir ? 'REAL localmcp-v0.3.10 release assets' : 'synthetic fixture assets') + '\\n')
   process.stdout.write('DevKit McpWorkersClient ↔ isolated Manager API v1 Package Provisioning E2E passed: scoped auth, encrypted reference, exact preview, one-time approval, real PackageInstaller fixture download/extraction, verified inventory, reconciliation, durable restart and no Instance side effects.\n')
 } finally {
   if (client) await client.disconnect().catch(() => undefined)
