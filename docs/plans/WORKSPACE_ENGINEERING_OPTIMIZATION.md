@@ -54,7 +54,7 @@ Until this phase passes its exit gate:
 - **GitHub PRs:** the previously open MCPWorkers #17 and DevKit #27 acceptance follow-ups are now integrated into their respective `main` branches. No open PRs were found in MCPWorkers, Multi-AI Aggregator or Where Guides Meet at this snapshot. DevKit #29 is the draft PR carrying this baseline update.
 - **Agent tooling:** the current tool session exposes Computer, Context7 and Playwright MCP servers, plus focused audit, development, Git, testing and UI Skills. CodeGraph is not exposed in this session's active tool list; this observation does not establish whether a separate local installation exists.
 - **Connected services:** Karakeep's three Docker services were observed running, with the web service reporting healthy. Its data volume has a critically small remaining free-space margin. No Docker prune, volume cleanup, import, restart or other lifecycle action was performed.
-- **Workspace launcher:** the root `services.ps1` still contains a Chat2Agent start target even though the Chat2Agent directory is absent and the integration is retired. Do not use its aggregate `start all` path until the stale target is reconciled; Chat2Agent must not be restored or activated.
+- **Workspace launcher:** the root `services.ps1` still contains a Chat2Agent start target even though the Chat2Agent directory is absent and the integration is retired. Do not use its aggregate `start all` or `stop all` paths until the stale target and LocalMCP ownership behavior are reconciled; Chat2Agent must not be restored or activated.
 
 #### Initial evidence requiring focused follow-up
 
