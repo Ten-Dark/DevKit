@@ -119,6 +119,20 @@ MCPWorkers remains authoritative for package installation, configuration, activa
 - DevKit creates a random per-session Windows named pipe and passes its path to the Manager as `DEVKIT_MCPWORKERS_SHUTDOWN_PIPE`. The Manager sends a readiness handshake and listens for a shutdown request. Runtime waits for graceful exit, then uses its verified process handle for bounded fallback termination only if necessary. The pipe path is transient and is not a credential.
 - When the Manager is launched and owned by the current DevKit session, Runtime may also create a separate session-scoped credential broker pipe and random capability. It passes only those transient values to the Manager process, then binds the broker to the verified Manager PID after readiness. The broker is closed on failed startup, Manager shutdown or Runtime disposal. External Manager attachment never creates or claims a credential broker.
 
+## 4.2 Tool Router v1 — separate MCP data plane
+
+MCPWorkers Tool Router v1 was accepted in MCPWorkers PR #31 (merge commit `5501fe65039e394400d991acfff204261ed4f9e4`). It is a standalone process under `platform/tool-router`, not a Manager API route and not an embedded Manager component.
+
+- The Manager remains the control plane. Tool Router reads Definition/Instance metadata through a dedicated external Manager client scoped to `workers.read`; it does not ask Manager to relay MCP messages.
+- Tool Router connects directly to explicitly declared, eligible, authenticated loopback Worker MCP HTTP endpoints. It does not start, stop, restart, install, activate or configure Worker Instances.
+- Tool Router exposes Streamable HTTP at its loopback `/mcp` endpoint and authenticated worker availability at `/health/workers`. It is not a remote gateway.
+- Manager client credentials, Tool Router caller tokens and Worker endpoint bearer credentials are independent trust boundaries. Tool Router caller tokens are provisioned through its CLI, persisted as hashes and paired with explicit tool allowlists; a Manager API token does not authorize MCP tool calls. The current caller contract has no project/profile field, so consumers must use a distinct caller token and allowlist per project/profile rather than sharing one token across projects.
+- DevKit does not yet provision Tool Router callers, store their credentials, launch the Router process or connect its renderer to the Router. Do not claim this integration is implemented. The first intended external consumer remains Multi-AI Aggregator.
+- The current Router handles already-running HTTP Worker endpoints only. The separate [Manager-owned stdio transport proposal](MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md) remains necessary for stdio-backed MCP servers such as CodeGraph.
+
+For Services UX, show Tool Router as a separate data-plane service within the MCPWorkers platform, not as a Worker Instance and not as part of the Manager API. Keep Manager availability, Worker health and Router availability as distinct states.
+
+
 ## 5. Migration policy
 
 - MCPWorkers is the sole management path for LocalMCP and LocalMCP-Tunnel Worker Instances. Direct DevKit lifecycle adapters have been retired after acceptance. The external Tunnel HTTP runtime remains independently managed; DevKit does not stop or claim ownership of it.

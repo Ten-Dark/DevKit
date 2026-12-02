@@ -1,11 +1,17 @@
 # AI Agent Development Enablement — Task Plan
 
 **Parent capability:** Stage 5 — Developer Workflow
-**Status:** Planned; the current DevKit implementation does not yet satisfy this plan.
+**Status:** Partially implemented; MCPWorkers Tool Router v1 is accepted, but consumer integration and a real Worker pilot remain pending.
+
 **Architecture:** [AI Agent Development Infrastructure](../architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md)
-**MCP transport proposal:** [MCPWorkers MCP Transport](../architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md)
+
+**MCP transport boundary:** [MCPWorkers Integration](../architecture/MCPWORKERS_INTEGRATION.md)
+
+**Future stdio transport:** [MCPWorkers MCP Transport Proposal](../architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md)
+
 **First Skill draft:** [Feature-ADR](../../skills/feature-adr/SKILL.md)
-**Decisions:** [ADR-0001](../architecture/decisions/ADR-0001-devkit-agent-control-plane.md); [ADR-0002](../architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md); [ADR-0003](../architecture/decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md)
+
+**Decisions:** [ADR-0001](../architecture/decisions/ADR-0001-devkit-agent-control-plane.md); [ADR-0002](../architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md); [ADR-0003](../architecture/decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md); [ADR-0004](../architecture/decisions/ADR-0004-mcpworkers-tool-router-data-plane.md)
 
 ## Delivery boundary
 
@@ -18,7 +24,7 @@ The implementation should be delivered as one useful vertical slice at a time. D
 | ID | Priority | Task | Dependencies | Acceptance evidence |
 |---|---|---|---|---|
 | DAI-00 | P0 | Publish architecture decision, master-source update, templates and this task plan | None | Reviewed docs committed; source replacement instructions provided |
-| DAI-01 | P0 | Define and verify the MCPWorkers-managed MCP transport contract for the required tool-call path | Stage 2 acceptance; MCPWorkers API v1 and Worker Contract | Versioned contract plus integration evidence for MCP initialize, tool discovery/calls, cancellation and session cleanup through a Manager-owned runtime; no LocalMCP dependency |
+| DAI-01 | P0 | Complete the MCPWorkers Tool Router v1 consumer contract and authenticated Worker pilot; retain a separate stdio design path where required | Stage 2 acceptance; MCPWorkers Tool Router v1 (PR #31) | Aggregator client uses a dedicated caller token and explicit tool allowlist per project/profile; real authenticated HTTP Worker E2E proves initialize, discovery/calls, cancellation, bounded results and session cleanup. Stdio-backed servers remain on the separate Manager-owned proposal; no LocalMCP dependency |
 | DAI-02 | P0 | Define project Agent Profile schema and lifecycle states | DAI-01 | Versioned schema, migration policy, required/optional capabilities, client targets, validation and secret-reference rules |
 | DAI-03 | P0 | Implement project context standards: AGENTS.md bootstrap/merge, ADR template, source hierarchy and Change-Scoped Development workflow | DAI-02 | Existing user edits are preserved; generated updates are diffable; a sample project passes the workflow |
 | DAI-04 | P1 | Build the first useful DevKit control-plane vertical slice: browse/review MCP and Skills, assign an Agent Profile, validate prerequisites and show actual runtime state | DAI-01, DAI-02 | One project profile can be reviewed and activated through supported APIs; install/enable/start remain explicit |
@@ -36,15 +42,15 @@ Priorities indicate product sequence, not permission to skip dependencies or cur
 
 ## Detailed work packages
 
-### DAI-01 — MCPWorkers transport contract
+### DAI-01 — Tool Router consumer contract and Worker pilot
 
-- Inspect the public MCPWorkers API v1, Worker Contract, Manager adapter registry, and DevKit's existing scoped-client implementation.
-- Confirm the current external client permissions: read, health, and explicit lifecycle. Registry mutation, package installation, configuration mutation, and credential administration are not available to the current DevKit client scopes.
-- Confirm that capability matching is candidate selection only and does not forward MCP tool traffic.
-- Do not inspect, configure, start, stop, update, uninstall, or otherwise interact with LocalMCP, LocalMCP-Tunnel, or any UserProfile-linked LocalMCP configuration. They are explicitly outside this implementation.
-- Record the current gap: API v1 is a Worker control plane, not a generic MCP gateway; it has no documented MCP session/transport endpoint for forwarding initialize, tools/list, tools/call, cancellation, and session cleanup.
-- Define a narrow, versioned MCPWorkers-owned transport contract with project scoping, authentication, capability declarations, bounded resources, and sanitized diagnostics. Do not write to Manager private files or bypass its adapters.
-- Do not start/stop existing live Workers during read-only discovery or change their state as part of contract design.
+- The baseline is accepted: MCPWorkers Public API v1 remains the Worker control plane; Tool Router v1 is a separate loopback MCP data-plane process for already-running, explicitly declared, authenticated Worker HTTP endpoints.
+- Tool Router reads Worker metadata through a dedicated Manager external client scoped to `workers.read`; it connects directly to Worker endpoints and does not ask Manager to relay MCP messages.
+- Keep Manager credentials, Tool Router caller tokens and Worker endpoint bearer credentials separate. The current Router caller contract has no project/profile field, so Aggregator must use a distinct caller identity and explicit allowlist per project/profile; never share one caller token across projects.
+- Complete Aggregator's MCP client integration and secure caller-token storage/provisioning. Do not expose raw tokens to renderer state, prompts, logs or ordinary configuration.
+- Run an authenticated real Worker pilot and end-to-end acceptance for initialize, tools/list, tools/call, cancellation, timeouts, bounded responses, session ownership and audit durability.
+- Tool Router v1 does not launch or manage Worker processes and does not support generic stdio-server provisioning. If CodeGraph requires stdio execution, continue the separate Manager-owned stdio transport proposal; do not launch it directly from DevKit.
+- DevKit remains the user-facing Control Plane and must not read private Manager files, bypass adapters, or modify existing LocalMCP / LocalMCP-Tunnel user workflows.
 
 ### DAI-02 — Agent Profile contract
 

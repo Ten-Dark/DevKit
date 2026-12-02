@@ -47,11 +47,13 @@ The current MCPWorkers API v1 and Worker Contract describe Worker Definitions/In
 
 MCPWorkers is the sole local MCP runtime in the target DevKit toolchain. Do not introduce LocalMCP, LocalMCP-Tunnel, or another parallel local MCP service into the new integration path. Existing LocalMCP-based tools and configurations in the developer environment are explicitly outside this work: do not inspect, reconfigure, start, stop, update, remove, or otherwise alter them.
 
-The current MCPWorkers Public API v1 is a Worker control plane, not a universal MCP gateway. It manages Worker Definitions and Instances through Manager-owned APIs and adapters; the current external DevKit client scopes cover read, health, and lifecycle operations. Capability matching selects candidate Instances but does not proxy MCP tool calls. The current contract does not define a generic MCP stdio-to-client transport, session broker, or Streamable HTTP endpoint.
+The current MCPWorkers Public API v1 remains the Worker control plane. It manages Worker Definitions and Instances through Manager-owned APIs and adapters; capability matching selects candidate Instances but does not proxy MCP messages.
 
-Before a local MCP such as CodeGraph can be consumed through MCPWorkers, the Manager must provide a versioned transport contract that owns the worker process and forwards MCP initialization, tool discovery, tool calls, cancellation, and session cleanup to authorized clients. It must enforce project scope, authentication/authorization, resource limits, diagnostics, and capability declarations. Until that exists, do not launch the server directly from DevKit or claim it is managed by MCPWorkers.
+MCPWorkers Tool Router v1 is now accepted as a separate loopback MCP data-plane process for already-running, explicitly declared, authenticated Worker HTTP endpoints. It reads catalogue metadata through a dedicated read-only Manager client and connects directly to Worker MCP endpoints. It is not a Manager API route, does not own Worker process lifecycle, and does not provide generic stdio-server provisioning. Manager client credentials, Tool Router caller tokens and Worker endpoint credentials are independent.
 
-DevKit must use only the MCPWorkers Public API for Manager/Worker state and operations. It must not read or write private Registry/configuration files, resolve Manager root credentials, or bypass Worker adapters.
+For a stdio-backed MCP server such as CodeGraph, the Manager must still provide a separately versioned process-ownership and transport contract that forwards MCP initialization, tool discovery, calls, cancellation and session cleanup. Until that future stdio path is implemented, do not launch CodeGraph directly from DevKit or claim it is managed by MCPWorkers.
+
+DevKit must use only supported MCPWorkers APIs and accepted transport contracts for Manager/Worker state and operations. It must not read or write private Registry/configuration files, resolve Manager root credentials, or bypass Worker adapters.
 
 ### 2.4 External MCP connections
 
@@ -59,7 +61,7 @@ The new local MCP integration path is MCPWorkers-only. Remote hosted MCP endpoin
 
 A server discovered in a catalogue is not installed, approved, enabled, or running. Those are separate states.
 
-The current MCPWorkers-owned MCP transport proposal is documented in [MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md](MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md). It is a design proposal, not an implemented API contract.
+The future Manager-owned stdio transport proposal is documented in [MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md](MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md). It is separate from the accepted Tool Router v1 HTTP data plane.
 
 ## 3. Project Agent Profiles
 
@@ -270,7 +272,7 @@ The normative target workflow is accepted in [ADR-0003](decisions/ADR-0003-multi
 ### 12.1 Ownership model
 - **DevKit — Control Plane:** user-facing workspace, projects, task mode/policy intent, Agent Profiles, MCP/Skills catalogues, provenance/review, permission intent, approved Skill delivery and sanitized status.
 - **Multi-AI Aggregator — Intelligence / Orchestration Plane:** provider/browser sessions, model dispatch, collective analysis, cross-review, Final Agent synthesis, Plan/Code lifecycle, structured execution handoff and bounded post-execution verification.
-- **MCPWorkers — Runtime / MCP Data Plane:** supported Worker package provisioning/installation, Worker Definitions/Instances, runtime configuration, process lifecycle, health, per-invocation authorization and future separately versioned MCP transport.
+- **MCPWorkers — Runtime / MCP Data Plane:** supported Worker package provisioning/installation, Worker Definitions/Instances, runtime configuration, process lifecycle, health, the separate Tool Router v1 for authenticated loopback HTTP Worker endpoints, and the future Manager-owned stdio transport.
 - **Browser adapter:** forwards supported originating browser-chat requests/responses to Aggregator; it is not an MCP client or privileged execution service.
 
 DevKit must not implement a second provider orchestration engine. Aggregator must not spawn/manage MCP server processes or own Worker lifecycle. MCPWorkers must not become an AI reasoning/orchestration engine or Skills catalogue.
@@ -303,9 +305,9 @@ The Final Agent is a logical orchestration role, not necessarily a fourth model.
 - No participating model can invoke a Worker or mutate the project during collective analysis or before Final Synthesis.
 - The structured Final Agent execution brief is the only entry point into Code Mode execution.
 - Plan Mode cannot be upgraded by a model. A user must explicitly select Code Mode.
-- Code Mode is not unrestricted execution. Aggregator resolves the project Agent Profile and selected Worker before handoff.
+- Workers and the MCP data plane independently enforce authorization. Tool Router caller credentials, Worker endpoint credentials and Manager API credentials are separate; because the current caller contract has no project/profile field, consumers must bind a distinct caller token and allowlist to each project/profile. System prompts and model-generated plans are not security boundaries.
 - Worker routing is explicit and provider/profile-aware. If the matching Worker or transport is unavailable, fail closed; do not silently substitute a different Worker.
-- Workers and the MCP transport independently enforce authorization. System prompts and model-generated plans are not security boundaries.
+
 - Mutating, destructive and high-impact operations require explicit approval or a narrowly scoped, preconfigured policy.
 - Cancellation, timeouts, request correlation, concurrency/iteration budgets, bounded outputs and honest indeterminate-result reporting apply end-to-end.
 - Unknown tool outcomes are not automatically replayed.
@@ -362,14 +364,14 @@ The Bridge must preserve session isolation and request correlation. A timeout mu
 
 The inspected Aggregator implementation supports browser connector sessions, parallel model batch dispatch, task tracking, cancellation and a separate synthesis operation. This does not yet establish the complete Plan/Code mode lifecycle, Final Agent structured handoff or automatic Worker execution.
 
-MCPWorkers Public API v1 manages Worker state and lifecycle; it does not expose generic MCP tool transport or the package-provisioning contract described above. DevKit's current Aggregator integration remains launch-oriented. Do not describe the catalogue/Skills path as an implemented delivery path to Aggregator/Workers until contracts and E2E checks exist.
+MCPWorkers Public API v1 manages Worker state and lifecycle; it does not expose generic MCP tool transport or package provisioning. Tool Router v1 is a separate accepted data-plane process for authenticated loopback HTTP Worker endpoints, not an API v1 route and not a Worker lifecycle manager. DevKit's current Aggregator integration remains launch-oriented; no Tool Router consumer integration or real Worker pilot has been accepted. Do not describe the catalogue/Skills path as an implemented delivery path to Aggregator/Workers until consumer contracts and E2E checks exist.
 
 ### 12.10 Delivery sequence
 1. Version and test Aggregator task-mode, collective-analysis, Final Agent synthesis and structured Code Mode handoff contracts.
 2. Define project Agent Profile fields for modes, provider-to-Worker mapping, MCP capabilities, Skills and approvals.
-3. Accept MCPWorkers package-provisioning and MCP transport contracts, including authorization, cancellation, session cleanup and bounded output.
+3. Complete the Aggregator-to-Tool-Router client and caller-credential integration; separately design a Manager-owned stdio transport only if a stdio-backed Worker such as CodeGraph requires it.
 4. Define DevKit ↔ Aggregator contracts for profile/configuration and approved Skill delivery.
-5. Implement a read-only Worker transport pilot and Aggregator client.
+5. Run an authenticated real Worker transport pilot through Tool Router and accept the Aggregator client end to end.
 6. Implement Plan Mode and prove that it never invokes Workers/tools or mutates a project.
 7. Implement Code Mode and prove Worker invocation cannot occur before Final Synthesis.
 8. Add the DeepSeek provider-to-Worker Bridge pilot with session isolation, correlation and truthful indeterminate outcomes.
