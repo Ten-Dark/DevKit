@@ -34,6 +34,7 @@
     "test:native:windows": "node scripts/test-windows-native.cjs && node scripts/test-windows-native-fault-injection.cjs && node scripts/test-windows-provider-electron.cjs",
     "test:manager-sidecar": "node scripts/test-mcpworkers-sidecar-lifecycle.cjs",
     "test:tool-router-caller-sidecar": "node scripts/test-tool-router-caller-sidecar.cjs",
+    "test:agent-tool-router-e2e": "node scripts/test-agent-tool-router-e2e.mjs",
     "test:manager-provisioning": "node scripts/run-mcpworkers-provisioning-integration.cjs",
     "test:manager-provisioning:real-release": "node scripts/run-mcpworkers-provisioning-integration.cjs",
     "test:manager-sidecar:packaged": "node scripts/test-mcpworkers-sidecar-lifecycle.cjs --packaged",
