@@ -65,7 +65,17 @@ The future Manager-owned stdio transport proposal is documented in [MCPWORKERS_M
 
 ## 3. Project Agent Profiles
 
-An Agent Profile is a project-specific, versionable declaration of the MCP servers, Skills, instructions, and validation expectations needed for a category of work.
+An Agent Profile is a project-specific, versionable declaration of the agent modes, client targets, MCPWorkers Worker/Instance assignments, tool permissions, Skills, instructions, and validation expectations needed for a category of work.
+
+The first persisted contract is **Agent Profile schema v1**, implemented in `src/shared/agent-profile.ts` and `src/main/agent-profile-store.ts` (DevKit PR #33). It currently provides:
+
+- Plan-only by default; Code Mode requires explicit Worker tool permissions and a profile-scoped Tool Router caller-secret reference.
+- An explicit Multi-AI Aggregator client target, Worker Definition/Instance/version identity, required capabilities and per-tool access/approval declarations.
+- Skill ID/version references and fixed execution/approval policy invariants.
+- App-local, project-root-scoped persistence with bounded document size, atomic writes, serialized in-process mutations, canonical project roots and fail-closed handling of corrupt/unsupported documents.
+- Logical secret-reference IDs only. Raw tokens and resolved secret values are rejected by the schema.
+
+This is a persistence/schema foundation, not a complete profile lifecycle. DevKit IPC/UI, profile migration/version upgrade policy, secret provisioning/resolution and synchronization with Aggregator remain pending. The app-local store is not a committed project manifest and must not be copied into a project repository.
 
 Initial conceptual profiles:
 
@@ -77,9 +87,9 @@ Initial conceptual profiles:
 
 Profiles are opt-in and composable. The default profile must remain small. Do not attach every installed MCP or Skill to every project or task.
 
-A project profile manifest may be committed to the project repository. It must contain only non-secret identifiers, versions or version ranges, required capabilities, and secret references by logical name. It must never contain tokens, passwords, private keys, or resolved secret values.
+A future portable project profile manifest may be committed to the project repository. It must contain only non-secret identifiers, versions or version ranges, required capabilities, and logical secret references. It must never contain tokens, passwords, private keys, resolved secret values, runtime PIDs or host-specific absolute paths.
 
-**Proposed project manifest location:** .devkit/agent-profile.json. This path and schema are targets; finalize them only after a concrete vertical slice and migration decision.
+**Proposed project manifest location:** `.devkit/agent-profile.json`. This path and schema are targets; do not treat them as implemented by the current app-local store.
 
 Profiles must support:
 
@@ -362,15 +372,15 @@ The Bridge must preserve session isolation and request correlation. A timeout mu
 
 ### 12.9 Current implementation gap
 
-The inspected Aggregator implementation supports browser connector sessions, parallel model batch dispatch, task tracking, cancellation and a separate synthesis operation. This does not yet establish the complete Plan/Code mode lifecycle, Final Agent structured handoff or automatic Worker execution.
+The Aggregator implementation supports browser connector sessions, parallel model batch dispatch, task tracking, cancellation and synthesis. Its `main` branch now also contains a profile-scoped MCPWorkers Tool Router client and session manager (commit `e90634e`), with local tests for authenticated connection, discovery/calls, cancellation, bounded arguments and per-profile session isolation. This is a consumer-client implementation, not evidence of a complete Plan/Code lifecycle, Final Agent structured handoff or automatic Worker execution.
 
-MCPWorkers Public API v1 manages Worker state and lifecycle; it does not expose generic MCP tool transport or package provisioning. Tool Router v1 is a separate accepted data-plane process for authenticated loopback HTTP Worker endpoints, not an API v1 route and not a Worker lifecycle manager. DevKit's current Aggregator integration remains launch-oriented; no Tool Router consumer integration or real Worker pilot has been accepted. Do not describe the catalogue/Skills path as an implemented delivery path to Aggregator/Workers until consumer contracts and E2E checks exist.
+MCPWorkers Public API v1 manages Worker state and lifecycle; it does not expose generic MCP tool transport or package provisioning. Tool Router v1 is a separate accepted data-plane process for authenticated loopback HTTP Worker endpoints, not an API v1 route and not a Worker lifecycle manager. DevKit Agent Profile schema v1 and app-local persistence are merged (PR #33), but DevKit IPC/UI, caller-secret provisioning/resolution, profile synchronization and authenticated real Worker E2E remain open. Do not describe the end-to-end consumer/worker path or Skill delivery as accepted until those checks pass.
 
 ### 12.10 Delivery sequence
-1. Version and test Aggregator task-mode, collective-analysis, Final Agent synthesis and structured Code Mode handoff contracts.
-2. Define project Agent Profile fields for modes, provider-to-Worker mapping, MCP capabilities, Skills and approvals.
-3. Complete the Aggregator-to-Tool-Router client and caller-credential integration; separately design a Manager-owned stdio transport only if a stdio-backed Worker such as CodeGraph requires it.
-4. Define DevKit ↔ Aggregator contracts for profile/configuration and approved Skill delivery.
+1. Complete the authenticated Aggregator-to-Tool-Router pilot, including dedicated caller provisioning/resolution and real Worker E2E for discovery, calls, cancellation, bounded results and cleanup.
+2. Complete Agent Profile lifecycle, migration policy, DevKit IPC/UI and secret-reference provisioning; synchronize the approved profile contract with Aggregator.
+3. Version and test Aggregator task-mode, collective-analysis, Final Agent synthesis and structured Code Mode handoff contracts.
+4. Define and verify DevKit ↔ Aggregator contracts for profile/configuration and approved Skill delivery.
 5. Run an authenticated real Worker transport pilot through Tool Router and accept the Aggregator client end to end.
 6. Implement Plan Mode and prove that it never invokes Workers/tools or mutates a project.
 7. Implement Code Mode and prove Worker invocation cannot occur before Final Synthesis.
