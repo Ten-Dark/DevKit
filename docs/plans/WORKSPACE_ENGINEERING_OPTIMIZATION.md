@@ -70,14 +70,14 @@ These are preliminary findings from source inspection. They are not yet a comple
 | W0-06 | P2 — UX verification | The DevKit UX audit records that multi-size manual visual review and formal accessibility conformance review have not been performed. | Complete a read-only visual/keyboard pass on the existing implemented pages; do not introduce placeholder routes or claim WCAG conformance without evidence. |
 | W0-07 | P3 — simplification | `LocalIntegrationsManager` persists the Projects root and returns an empty integration list; `integration-ipc` separately composes `MultiAggregatorManager` status. Its comment says MCP server and Worker lifecycle are exclusively managed through MCPWorkers, although the retained Stage 2 direct-connection exception is owned by `McpHubManager`. | Consider a behavior-preserving rename to a workspace-settings store and correct the ownership comment so direct MCP connection lifecycle is not confused with MCPWorkers Worker lifecycle; check IPC/UI compatibility and all call sites first. |
 | W0-08 | P2 — development workflow | Where Guides Meet's Vite app hardcodes the production Worker URL, while the Worker CORS policy allows only the configured production `WEB_APP_URL`; the local Vite origin is not configured as an environment-specific API target. | Add an explicit development/staging API origin and a local Worker development path; ensure local UI tests cannot accidentally mutate production favorites or preferences. Verify CORS and Telegram auth end-to-end before claiming local API support. Preserve the active uncommitted changes. |
-| W0-09 | P2 — architecture clarity | DevKit's existing Stage 2 MCP Hub can launch Registry `npx` packages through `StdioClientTransport` after explicit add and connect confirmations; the UI labels the Registry view as Preview and warns that processes run with the Windows user account. The target architecture makes MCPWorkers the new local runtime path but also says existing Stage 2 direct connections must not be silently removed. MCPWorkers `main` has Worker-local MCP endpoints but no generic multi-Worker tool-router service; an uncommitted MP09 Tool Router draft exists in a separate worktree and is not integrated with the Manager or DevKit. The current Worker package-provisioning API is a separate contract. | Document the Stage 2 direct path as a retained compatibility exception; do not extend it as the new local package workflow. Review the MP09 draft as the candidate data-plane contract, add the missing production catalog/credential/authorizer integration and acceptance gates, and keep CodeGraph off the direct Registry path. Migrate existing direct connections only through an explicit, reversible plan after the generic MCP-server package/transport contract is accepted and integrated. |
+| W0-09 | P2 — architecture clarity | DevKit's existing Stage 2 MCP Hub can launch Registry `npx` packages through `StdioClientTransport` after explicit add and connect confirmations; the UI labels the Registry view as Preview and warns that processes run with the Windows user account. The target architecture makes MCPWorkers the new local runtime path but also says existing Stage 2 direct connections must not be silently removed. MCPWorkers `main` has Worker-local MCP endpoints but no generic multi-Worker tool-router service or generic MCP-server package provisioning; an uncommitted MP09 Tool Router draft provides a candidate data plane only and is not integrated with the Manager or DevKit. The current Worker package-provisioning API is a separate contract. | Document the Stage 2 direct path as a retained compatibility exception; do not extend it as the new local package workflow. Review the MP09 draft as the candidate data-plane contract, add the missing production catalog/credential/authorizer integration and acceptance gates, and define generic MCP-server package provisioning as a separate contract. Keep CodeGraph off the direct Registry path. Migrate existing direct connections only through an explicit, reversible plan after both required contracts are accepted and integrated. |
 
 ### 3.2 Implemented ownership boundaries observed in source
 
 This is the current implementation map, not a proposal for a new architecture:
 
 - **DevKit — desktop control plane:** owns the Electron shell, renderer/preload/main IPC boundary, workspace settings, the retained Stage 2 direct MCP Hub connection path (stdio/Streamable HTTP), and the Obsidian storage adapter. That direct path is a compatibility exception; new local package/runtime integrations target MCPWorkers. DevKit's MCPWorkers client is a control-plane client and does not own Worker internals. The Multi-AI Aggregator integration remains a separate executable launch/stop integration.
-- **MCPWorkers Manager — Worker control plane:** owns Worker Definitions and Instances, Worker package store/provisioning, runtime configuration, credential references, health/status and lifecycle/activation operations. This is distinct from the still-unimplemented generic MCP-server package/transport contract. Its HTTP API binds to IPv4 loopback. The health endpoint is intentionally public for readiness; other API routes require the Manager token or a scoped external-client token, and browser-originated requests are rejected.
+- **MCPWorkers Manager — Worker control plane:** owns Worker Definitions and Instances, Worker package store/provisioning, runtime configuration, credential references, health/status and lifecycle/activation operations. This is distinct from the still-unimplemented generic MCP-server package-provisioning and tool-transport contracts. Its HTTP API binds to IPv4 loopback. The health endpoint is intentionally public for readiness; other API routes require the Manager token or a scoped external-client token, and browser-originated requests are rejected.
 - **MCPWorkers Workers — provider/runtime layer:** provider-specific execution stays inside each Worker. The DeepSeek Desktop Bridge exposes its MCP HTTP endpoint on `127.0.0.1`, rejects requests carrying a browser Origin, and has a separate stdio proxy. Its Agent runtime/tool registry is distinct from the Manager; file writes and command execution are disabled unless explicitly enabled for a run.
 - **Process ownership:** DevKit treats a Manager it started and can still identify as managed. A compatible Manager found externally is attached as external. If process ownership becomes unobservable or cannot be verified, DevKit blocks termination rather than guessing. This boundary must remain intact in future simplification work.
 - **Multi-AI Aggregator:** remains an independent Electron application. Its existing Zen/browser bridge and the new provider-runtime work belong to the Aggregator; DevKit does not own those provider sessions or Worker lifecycle. The new API provider runtime is still uncommitted and must not be treated as an accepted DevKit integration.
@@ -93,6 +93,42 @@ This is the current implementation map, not a proposal for a new architecture:
 
 | W0-14 | P2 — permission scope | The uncommitted DeepSeek Desktop Agent change adds `create_desktop_file`, which writes outside the configured workspace root, but maps its availability to the existing `allowWrites` flag used for workspace file mutations. The prompt and tool description disclose the Desktop exception, but the run permission remains broader than the previous workspace-only boundary. | Decide whether Desktop creation needs a separate per-run permission and UI disclosure. Add tests proving it is unavailable by default and cannot be enabled implicitly by unrelated workspace-write permissions. Preserve the active `main` worktree. |
 | W0-15 | P2 — input/resource bound | `create_desktop_file` checks `content.length` against the 1 MB limit, which measures UTF-16 code units rather than UTF-8 bytes; multibyte content can exceed the intended byte cap. | Enforce the limit with `Buffer.byteLength(content, 'utf8')` before writing and add multibyte Unicode boundary tests. Preserve the active `main` worktree. |
+
+### 3.3 Dependency map and known unknowns
+
+```text
+DevKit (Electron control plane)
+  ├─ MCPWorkers Manager API v1 ── Worker Definitions / Instances / Worker package provisioning
+  │    ├─ Worker adapters ── LocalMCP / LocalMCP-Tunnel (protected external runtimes)
+  │    └─ DeepSeek Desktop Worker ── Desktop bridge + native Agent runtime
+  ├─ MCP Hub ── retained Stage 2 direct stdio / Streamable HTTP connections
+  ├─ Obsidian vault adapter ── read-only local vault access
+  ├─ Karakeep adapter ── connection/status only
+  └─ Multi-AI Aggregator adapter ── executable launch/stop only
+
+Multi-AI Aggregator (independent Electron app)
+  ├─ Zen browser bridge ── account-backed browser sessions
+  └─ API provider runtime ── uncommitted worktree implementation
+
+Where Guides Meet (independent Telegram Mini App)
+  └─ React frontend ── Cloudflare Worker API ── D1
+
+Karakeep (independent Docker Compose service)
+  └─ Web ── browser/crawler ── Meilisearch + bind-mounted data
+
+N6 Control ── static read-only prototype (no backend or router control)
+```
+
+**Known unknowns that remain open in W0:**
+
+- Whether current Karakeep database/media backups exist outside the inspected Karakeep root; no current database backup was found in that root.
+- The current internal state of LocalMCP and LocalMCP-Tunnel beyond read-only repository status and exposed tool/process inventory; deeper review is excluded until explicitly authorized.
+- The deployed Where Guides Meet Worker revision, production D1 contents and whether the current uncommitted API/favorites work has been deployed.
+- Live authenticated provider requests for the Aggregator's new API runtime; the active worktree was not rebuilt or exercised.
+- Live DeepSeek native account sign-in and native Messages Tool Calling; combined installed-package + live Desktop E2E and upgrade/rollback acceptance.
+- Production catalog, credential, authorizer and host integration for the MP09 Tool Router draft.
+- DevKit manual visual walkthrough at multiple window sizes and formal accessibility conformance evidence.
+- Cross-platform acceptance beyond the documented Windows 11 x64 baseline.
 
 The current snapshot deliberately preserves all pre-existing dirty worktrees and protected runtime state. Repository-level remediation must wait until the owner and exact scope of each active change are clear.
 
