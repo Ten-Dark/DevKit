@@ -93,7 +93,30 @@ describe('Home workspace overview', () => {
     expect(screen.getByRole('button', { name: 'Open Services' }).textContent).toContain('Unavailable')
     expect(screen.getByRole('button', { name: 'Open MCPWorkers Manager' }).textContent).toContain('API v1')
   })
+
+  it('distinguishes an unavailable Storage status read from a confirmed disconnected state', async () => {
+    workspaceApi.storage.getStatus.mockRejectedValue(new Error('Storage IPC unavailable'))
+    workspaceApi.storage.karakeep.getStatus.mockRejectedValue(new Error('Karakeep IPC unavailable'))
+
+    render(<HomePage {...defaultProps} />)
+
+    const storageCard = await screen.findByRole('button', { name: 'Open Storage' })
+    expect(storageCard.textContent).toContain('Unavailable')
+    expect(storageCard.textContent).toContain('Status unavailable · Refresh to retry')
+    expect(storageCard.textContent).not.toContain('Not connected')
+  })
+
+  it('shows Not connected only when both Storage status sources were read successfully', async () => {
+    render(<HomePage {...defaultProps} />)
+
+    const storageCard = await screen.findByRole('button', { name: 'Open Storage' })
+    expect(storageCard.textContent).toContain('Not connected')
+    expect(storageCard.textContent).toContain('No source connected')
+  })
+
+
 })
+
 describe('Home workspace startup retry', () => {
   it('retries Manager liveness automatically after startup without requiring a manual refresh', async () => {
     vi.useFakeTimers()
