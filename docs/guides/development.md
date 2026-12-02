@@ -78,12 +78,12 @@ Do not invoke dist:from-build manually after changing source files unless npm ru
 ## E2E and updater testing
 
 - `npm run test:e2e:dev` — development Electron smoke/regression suite.
-- `npm run test:e2e:packaged` — packaged application E2E suite, including Windows x64 Runtime crash containment.
+- `npm run test:e2e:packaged` — packaged application E2E suite, including Windows x64 Runtime crash containment and the full MP-05 provisioning approval flow. The provisioning test starts a disposable Manager API/data root, injects a test-only Secret Provider into the packaged Main Process, and exercises the production `McpWorkersClient`/IPC approval path plus the real Manager `PackageInstaller`; it never opens KeePassXC or uses a live Manager.
 - `npm run test:manager-sidecar` — starts an isolated MCPWorkers Manager sidecar with a temporary data root, verifies API v1 readiness and requests graceful shutdown through the Runtime named pipe using Electron's embedded Node runtime.
 - `npm run test:manager-sidecar:packaged` — repeats the same lifecycle test against the unpacked packaged Electron executable. Set `DEVKIT_ELECTRON_EXECUTABLE` to an installed executable to test an NSIS-installed app.
 - Both sidecar tests use a temporary data root and do not touch the user's configured or live MCPWorkers Manager.
 
-To validate the actual NSIS-installed application rather than `dist/win-unpacked`, run `npm run dist` to create the NSIS installer, install it into an isolated per-user directory, and set `PACKAGED_EXE` to that installed `Dev Toolbox.exe` before running the suite:
+To validate the actual NSIS-installed application rather than `dist/win-unpacked`, run `npm run dist` to create the NSIS installer, install it into an isolated per-user directory, set `PACKAGED_EXE` to that installed `Dev Toolbox.exe`, and set `MCPWORKERS_REPO` to the compatible MCPWorkers checkout before running the suite:
 
 ```powershell
 $env:PACKAGED_EXE = 'C:/path/to/installed/Dev Toolbox.exe'

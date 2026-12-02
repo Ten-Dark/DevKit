@@ -220,6 +220,65 @@ describe('Services page', () => {
     expect(screen.queryByText('Review immutable package identity')).toBeNull()
   })
 
+  it('completes the approved package flow and reports install-only semantics', async () => {
+    mcpWorkersApi.getProvisioningClientStatus.mockResolvedValue({
+      state: 'connected',
+      baseUrl: 'http://127.0.0.1:43127',
+      detail: 'Authenticated with the package-provisioning client.',
+    })
+    mcpWorkersApi.getProvisioningSnapshot.mockResolvedValue({
+      definitions: [{ id: 'localmcp', name: 'LocalMCP', definitionVersion: '1.0.0', capabilities: ['mcp.tools'], platforms: ['win32-x64'] }],
+      instances: [],
+    })
+    mcpWorkersApi.preparePackageProvisioning.mockResolvedValue({
+      id: 'operation-1',
+      state: 'awaiting-approval',
+      contractVersion: '1',
+      definitionId: 'localmcp',
+      sourceRepository: 'Ten-Dark/MCPWorkers',
+      releaseTag: 'localmcp-v0.3.10',
+      version: '0.3.10',
+      target: { os: 'win32', arch: 'x64' },
+      manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64),
+      capabilities: ['mcp.tools'],
+      permissions: [],
+      operationDigest: 'c'.repeat(64),
+      expiresAt: '2026-12-03T00:00:00.000Z',
+      createdAt: '2026-12-02T00:00:00.000Z',
+    })
+    mcpWorkersApi.approvePackageProvisioning.mockResolvedValue({
+      approved: true,
+      operation: {
+        id: 'operation-1',
+        state: 'installed',
+        definitionId: 'localmcp',
+        version: '0.3.10',
+        result: {
+          packageRef: 'localmcp@0.3.10',
+          fileCount: 3701,
+          totalBytes: 17722614,
+          commitSha: '66a4648ac97e6491605e4f8873442c0cda83ea65',
+        },
+      },
+    })
+
+    render(<ServicesPage />)
+    await screen.findByRole('option', { name: 'LocalMCP (localmcp)' })
+    fireEvent.change(screen.getByPlaceholderText('v1.2.3'), { target: { value: 'localmcp-v0.3.10' } })
+    fireEvent.change(screen.getByPlaceholderText('1.2.3'), { target: { value: '0.3.10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare package' }))
+    await screen.findByText('Review immutable package identity')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve & install' }))
+
+    expect(await screen.findByText('Immutable package installed. No Worker Instance was registered or started.')).toBeTruthy()
+    expect(mcpWorkersApi.approvePackageProvisioning).toHaveBeenCalledWith('operation-1')
+    expect(screen.getAllByText('localmcp@0.3.10')).toHaveLength(2)
+    expect(screen.getByText('installed')).toBeTruthy()
+    expect(mcpWorkersApi.lifecycle).not.toHaveBeenCalled()
+  })
+
   it('clears a failed approval preview and refreshes the Manager operation instead of allowing a retry', async () => {
     mcpWorkersApi.getProvisioningClientStatus.mockResolvedValue({
       state: 'connected',
