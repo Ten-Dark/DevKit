@@ -134,6 +134,21 @@ describe('AgentProfileStore', () => {
     await expect(store.createProfile(projectA, invalidCode)).rejects.toThrow(/Code Mode requires/i)
   })
 
+  it('scopes profile reads, updates and deletes to the selected canonical project root', async () => {
+    const profileA = await store.createProfile(projectA, planInput('Project A'))
+    const profileB = await store.createProfile(projectB, planInput('Project B'))
+
+    expect(await store.getProjectProfile(projectB, profileA.id)).toBeNull()
+    await expect(store.updateProjectProfile(projectB, profileA.id, planInput('Hijack')))
+      .rejects.toThrow(/not found in the selected project/i)
+    expect(await store.deleteProjectProfile(projectB, profileA.id)).toBe(false)
+    expect((await store.getProjectProfile(projectA, profileA.id))?.name).toBe('Project A')
+    expect((await store.getProjectProfile(projectB, profileB.id))?.name).toBe('Project B')
+    const updated = await store.updateProjectProfile(projectA, profileA.id, planInput('Project A updated'))
+    expect(updated.name).toBe('Project A updated')
+    expect(await store.deleteProjectProfile(projectA, profileA.id)).toBe(true)
+  })
+
   it('rejects relative store paths', () => {
     expect(() => new AgentProfileStore('relative/agent-profiles.json')).toThrow(/must be absolute/i)
   })

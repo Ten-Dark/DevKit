@@ -18,6 +18,8 @@ import type {
 import type { SecretProviderEntry } from '../main/secrets/secret-provider.js'
 import type { McpWorkersManagerRuntimeState } from '../main/integrations/mcpworkers-manager-runtime.js'
 import type { KarakeepSourceSummary, StorageEntryMetadata, StorageFileContent, StorageListing, StorageSearchResult, StorageSourceSummary } from '../shared/storage.js'
+import type { AgentProfile, AgentProfileInput } from '../shared/agent-profile.js'
+
 
 contextBridge.exposeInMainWorld('api', {
   openDirectory: () => ipcRenderer.invoke('openDirectory'),
@@ -160,6 +162,18 @@ contextBridge.exposeInMainWorld('api', {
     getRecentEvents: (limit = 100): Promise<string[]> =>
       ipcRenderer.invoke('runtime:getRecentEvents', limit),
   },
+  agentProfiles: {
+    list: (projectRoot: string): Promise<AgentProfile[]> => ipcRenderer.invoke('agentProfiles:list', projectRoot),
+    get: (projectRoot: string, profileId: string): Promise<AgentProfile | null> =>
+      ipcRenderer.invoke('agentProfiles:get', projectRoot, profileId),
+    create: (projectRoot: string, input: AgentProfileInput): Promise<AgentProfile> =>
+      ipcRenderer.invoke('agentProfiles:create', projectRoot, input),
+    update: (projectRoot: string, profileId: string, input: AgentProfileInput): Promise<AgentProfile> =>
+      ipcRenderer.invoke('agentProfiles:update', projectRoot, profileId, input),
+    delete: (projectRoot: string, profileId: string): Promise<boolean> =>
+      ipcRenderer.invoke('agentProfiles:delete', projectRoot, profileId),
+  },
+
 })
 
 declare global {
@@ -199,7 +213,16 @@ declare global {
       abortOperation: (operationId: string) => Promise<{ success: boolean }>
       onProjectMarkdownProgress: (
         callback: (payload: { operationId: string; processed: number; total: number }) => void,
+
       ) => () => void
+      agentProfiles: {
+        list: (projectRoot: string) => Promise<AgentProfile[]>
+        get: (projectRoot: string, profileId: string) => Promise<AgentProfile | null>
+        create: (projectRoot: string, input: AgentProfileInput) => Promise<AgentProfile>
+        update: (projectRoot: string, profileId: string, input: AgentProfileInput) => Promise<AgentProfile>
+        delete: (projectRoot: string, profileId: string) => Promise<boolean>
+      }
+
       updater: {
         getInfo: () => Promise<UpdaterInfo>
         check: () => Promise<UpdaterInfo>

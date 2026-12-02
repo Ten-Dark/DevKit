@@ -165,6 +165,15 @@ export class AgentProfileStore {
     return null
   }
 
+  async getProjectProfile(projectRoot: string, profileId: string): Promise<AgentProfile | null> {
+    assertUuid(profileId)
+    const canonicalRoot = await canonicalizeProjectRoot(projectRoot)
+    const store = await this.readStore()
+    const project = store.projects.find((entry) => pathKey(entry.rootPath) === pathKey(canonicalRoot))
+    const profile = project?.profiles.find((entry) => entry.id === profileId)
+    return profile ? clone(profile) : null
+  }
+
   async createProfile(projectRoot: string, input: AgentProfileInput): Promise<AgentProfile> {
     return this.enqueue(async () => {
       const canonicalRoot = await canonicalizeProjectRoot(projectRoot)
@@ -198,9 +207,29 @@ export class AgentProfileStore {
     })
   }
 
-  async updateProfile(profileId: string, input: AgentProfileInput): Promise<AgentProfile> {
+  async updateProjectProfile(projectRoot: string, profileId: string, input: AgentProfileInput): Promise<AgentProfile> {
     return this.enqueue(async () => {
       assertUuid(profileId)
+      const canonicalRoot = await canonicalizeProjectRoot(projectRoot)
+      const normalized = normalizeAgentProfileInput(input)
+      const store = await this.readStore()
+      const project = store.projects.find((entry) => pathKey(entry.rootPath) === pathKey(canonicalRoot))
+      const index = project?.profiles.findIndex((profile) => profile.id === profileId) ?? -1
+      if (!project || index < 0) throw new Error('Agent Profile was not found in the selected project.')
+      if (project.profiles.some((profile, candidateIndex) => candidateIndex !== index
+        && profile.name.toLocaleLowerCase() === normalized.name.toLocaleLowerCase())) {
+        throw new Error('An Agent Profile with this name already exists for the project.')
+      }
+      const previous = project.profiles[index]
+      const updated: AgentProfile = { ...previous, ...normalized, updatedAt: new Date().toISOString() }
+      project.profiles[index] = updated
+      await this.writeStore(store)
+      return clone(updated)
+    })
+  }
+
+  async updateProfile(profileId: string, input: AgentProfileInput): Promise<AgentProfile> {
+    return this.enqueue(async () => {
       const normalized = normalizeAgentProfileInput(input)
       const store = await this.readStore()
       for (const project of store.projects) {
@@ -224,9 +253,22 @@ export class AgentProfileStore {
     })
   }
 
-  async deleteProfile(profileId: string): Promise<boolean> {
+  async deleteProjectProfile(projectRoot: string, profileId: string): Promise<boolean> {
     return this.enqueue(async () => {
       assertUuid(profileId)
+      const canonicalRoot = await canonicalizeProjectRoot(projectRoot)
+      const store = await this.readStore()
+      const project = store.projects.find((entry) => pathKey(entry.rootPath) === pathKey(canonicalRoot))
+      const index = project?.profiles.findIndex((profile) => profile.id === profileId) ?? -1
+      if (!project || index < 0) return false
+      project.profiles.splice(index, 1)
+      await this.writeStore(store)
+      return true
+    })
+  }
+
+  async deleteProfile(profileId: string): Promise<boolean> {
+    return this.enqueue(async () => {
       const store = await this.readStore()
       for (const project of store.projects) {
         const index = project.profiles.findIndex((profile) => profile.id === profileId)

@@ -74,8 +74,8 @@ The first persisted contract is **Agent Profile schema v1**, implemented in `src
 - Skill ID/version references and fixed execution/approval policy invariants.
 - App-local, project-root-scoped persistence with bounded document size, atomic writes, serialized in-process mutations, canonical project roots and fail-closed handling of corrupt/unsupported documents.
 - Logical secret-reference IDs only. Raw tokens and resolved secret values are rejected by the schema.
+This is a schema, persistence and project-scoped IPC foundation, not a complete profile lifecycle. DevKit currently exposes typed list/get/create/update/delete IPC handlers through the trusted preload bridge. Renderer UX, profile migration/version upgrade policy, secret provisioning/resolution and synchronization with Aggregator remain pending. The app-local store is not a committed project manifest and must not be copied into a project repository.
 
-This is a persistence/schema foundation, not a complete profile lifecycle. DevKit IPC/UI, profile migration/version upgrade policy, secret provisioning/resolution and synchronization with Aggregator remain pending. The app-local store is not a committed project manifest and must not be copied into a project repository.
 
 Initial conceptual profiles:
 
