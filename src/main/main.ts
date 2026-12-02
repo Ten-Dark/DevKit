@@ -12,10 +12,13 @@ import { registerWindowHandlers } from './window.js'
 import { registerXMindHandlers } from './xmind.js'
 import { registerProjectMarkdownHandlers } from './project-markdown.js'
 import { registerUpdaterHandlers, startPeriodicCheck, stopPeriodicCheck } from './updater/index.js'
-import { bootstrapWorkspace } from './workspace.js'
+import { bootstrapWorkspace, resolveWorkspacePaths } from './workspace.js'
 import { RuntimeCore } from './core/runtime-core.js'
 import { registerRuntimeHandlers } from './core/runtime-ipc.js'
+import { AgentProfileStore } from './agent-profile-store.js'
+import { registerAgentProfileHandlers } from './agent-profile-ipc.js'
 import { McpHubManager } from './mcp/mcp-hub.js'
+
 import { WindowsProcessControlProvider } from './core/windows-process-control-provider.js'
 import { registerMcpHandlers } from './mcp/mcp-ipc.js'
 import { LocalIntegrationsManager } from './integrations/local-integrations.js'
@@ -85,10 +88,11 @@ if (!hasSingleInstanceLock) {
       console.error('  Error: ' + String(err))
     }
   }
-
   app.whenReady().then(async () => {
     try {
       await bootstrapWorkspace()
+      const agentProfileStore = new AgentProfileStore(path.join(resolveWorkspacePaths().config, 'agent-profiles.json'))
+      registerAgentProfileHandlers(agentProfileStore)
       await migrateLegacySettings()
       const runtime = new RuntimeCore()
       await runtime.initialize()
