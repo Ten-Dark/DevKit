@@ -39,19 +39,25 @@ export default function StoragePage() {
   const [karakeepSource, setKarakeepSource] = useState<KarakeepSourceSummary | null>(null)
   const [karakeepBaseUrl, setKarakeepBaseUrl] = useState('http://localhost:3001')
 
-  const [keepassDatabasePath, setKeepassDatabasePath] = useState('Y:\\data\\system_cache.dll')
-  const [keepassEntryPath, setKeepassEntryPath] = useState('Dev Secrets/SSH & APIes/Karakeep')
+  const [keepassDatabasePath, setKeepassDatabasePath] = useState('')
+  const [keepassEntryPath, setKeepassEntryPath] = useState('')
 
   const [karakeepBusy, setKarakeepBusy] = useState(false)
   const [karakeepChecking, setKarakeepChecking] = useState(true)
   const [karakeepError, setKarakeepError] = useState<string | null>(null)
+  const [karakeepUnavailable, setKarakeepUnavailable] = useState(false)
   const karakeepActionRef = useRef(false)
 
   const refreshStatus = useCallback(async () => {
-    const result = await window.api.storage.getStatus()
-    setSource(result)
-    if (result?.state === 'connected') setListing(await window.api.storage.list(relativePath))
-    else setListing(null)
+    setError(null)
+    try {
+      const result = await window.api.storage.getStatus()
+      setSource(result)
+      if (result?.state === 'connected') setListing(await window.api.storage.list(relativePath))
+      else setListing(null)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not refresh Storage status.')
+    }
   }, [relativePath])
 
   useEffect(() => {
@@ -81,11 +87,15 @@ export default function StoragePage() {
 
     Promise.race([statusRequest, statusTimeout]).then((result) => {
       if (cancelled || karakeepActionRef.current) return
+      setKarakeepUnavailable(false)
       setKarakeepSource(result)
       if (result?.baseUrl) setKarakeepBaseUrl(result.baseUrl)
       setKarakeepError(result?.error ?? null)
     }).catch((cause: unknown) => {
-      if (!cancelled) setKarakeepError(cause instanceof Error ? cause.message : 'Could not load Karakeep status.')
+      if (!cancelled) {
+        setKarakeepUnavailable(true)
+        setKarakeepError(cause instanceof Error ? cause.message : 'Could not load Karakeep status.')
+      }
     }).finally(() => {
       if (timeout) clearTimeout(timeout)
       if (!cancelled) setKarakeepChecking(false)
@@ -109,6 +119,7 @@ export default function StoragePage() {
         reference: { databasePath: keepassDatabasePath, entryPath: keepassEntryPath, attribute: 'Password' },
       })
       setKarakeepSource(result)
+      setKarakeepUnavailable(false)
     } catch (cause) {
       setKarakeepError(cause instanceof Error ? cause.message : 'Could not connect Karakeep using KeePassXC.')
     } finally {
@@ -126,6 +137,7 @@ export default function StoragePage() {
     try {
       await window.api.storage.karakeep.disconnect()
       setKarakeepSource(null)
+      setKarakeepUnavailable(false)
     } catch (cause) {
       setKarakeepError(cause instanceof Error ? cause.message : 'Could not disconnect Karakeep.')
     } finally {
@@ -141,8 +153,10 @@ export default function StoragePage() {
     try {
       const status = await window.api.storage.karakeep.getStatus()
       setKarakeepSource(status)
+      setKarakeepUnavailable(false)
       setKarakeepError(status?.error ?? null)
     } catch (cause) {
+      setKarakeepUnavailable(true)
       setKarakeepError(cause instanceof Error ? cause.message : 'Could not refresh Karakeep connection.')
     } finally {
       setKarakeepBusy(false)
@@ -275,14 +289,14 @@ export default function StoragePage() {
           </div>
           <div className="storage-connection-statuses" aria-live="polite">
             <div className="storage-connection-status">
-              <span className={'storage-status-dot ' + (karakeepChecking ? 'is-checking' : karakeepSource?.credentialProvider === 'keepassxc' && karakeepSource.state === 'connected' ? 'is-connected' : karakeepSource?.credentialProvider === 'keepassxc' && karakeepSource.state === 'configured' ? 'is-checking' : karakeepSource?.credentialProvider === 'keepassxc' ? 'is-error' : 'is-disconnected')} />
+              <span className={'storage-status-dot ' + (karakeepChecking ? 'is-checking' : karakeepUnavailable ? 'is-error' : karakeepSource?.credentialProvider === 'keepassxc' && karakeepSource.state === 'connected' ? 'is-connected' : karakeepSource?.credentialProvider === 'keepassxc' && karakeepSource.state === 'configured' ? 'is-checking' : karakeepSource?.credentialProvider === 'keepassxc' ? 'is-error' : 'is-disconnected')} />
               <span>KeePassXC</span>
-              <strong>{karakeepChecking ? 'Checking' : karakeepSource?.credentialProvider === 'keepassxc' && karakeepSource.state === 'connected' ? 'Connected' : karakeepSource?.credentialProvider === 'keepassxc' && karakeepSource.state === 'configured' ? 'Configured · unlock required' : karakeepSource?.credentialProvider === 'keepassxc' ? 'Error' : 'Not connected'}</strong>
+              <strong>{karakeepChecking ? 'Checking' : karakeepUnavailable ? 'Unavailable' : karakeepSource?.credentialProvider === 'keepassxc' && karakeepSource.state === 'connected' ? 'Connected' : karakeepSource?.credentialProvider === 'keepassxc' && karakeepSource.state === 'configured' ? 'Configured · unlock required' : karakeepSource?.credentialProvider === 'keepassxc' ? 'Error' : 'Not connected'}</strong>
             </div>
             <div className="storage-connection-status">
-              <span className={'storage-status-dot ' + (karakeepChecking ? 'is-checking' : karakeepSource?.state === 'connected' ? 'is-connected' : karakeepSource?.state === 'configured' ? 'is-checking' : karakeepSource ? 'is-error' : 'is-disconnected')} />
+              <span className={'storage-status-dot ' + (karakeepChecking ? 'is-checking' : karakeepUnavailable ? 'is-error' : karakeepSource?.state === 'connected' ? 'is-connected' : karakeepSource?.state === 'configured' ? 'is-checking' : karakeepSource ? 'is-error' : 'is-disconnected')} />
               <span>Karakeep API</span>
-              <strong>{karakeepChecking ? 'Checking' : karakeepSource?.state === 'connected' ? 'Connected' : karakeepSource?.state === 'configured' ? 'Not verified' : karakeepSource ? 'Error' : 'Not connected'}</strong>
+              <strong>{karakeepChecking ? 'Checking' : karakeepUnavailable ? 'Unavailable' : karakeepSource?.state === 'connected' ? 'Connected' : karakeepSource?.state === 'configured' ? 'Not verified' : karakeepSource ? 'Error' : 'Not connected'}</strong>
               {karakeepSource?.lastCheckedAt && <small>Checked {new Date(karakeepSource.lastCheckedAt).toLocaleTimeString()}</small>}
             </div>
           </div>
@@ -294,6 +308,7 @@ export default function StoragePage() {
             <Input value={keepassDatabasePath} onChange={(event) => setKeepassDatabasePath(event.target.value)} placeholder="KeePassXC database path" aria-label="KeePassXC database path" />
             <Input value={keepassEntryPath} onChange={(event) => setKeepassEntryPath(event.target.value)} placeholder="KeePassXC entry path" aria-label="KeePassXC entry path" />
             <Button type="button" variant="secondary" disabled={karakeepBusy || !keepassDatabasePath.trim() || !keepassEntryPath.trim()} onClick={() => void connectKarakeepFromKeePass()}>Connect with KeePassXC</Button>
+            <Button type="button" variant="ghost" onClick={() => void refreshKarakeep()} disabled={karakeepBusy || karakeepChecking}><RefreshCw size={13} /> Retry status</Button>
             <small>Unlock happens in a separate secure PowerShell prompt. The master password never enters the DevKit UI or Renderer process.</small>
           </div>
         ) : (
@@ -306,12 +321,16 @@ export default function StoragePage() {
 
       {!source ? (
         <Card>
-          <div className="storage-empty">
-            <HardDrive size={32} />
-            <h2>No local folder connected</h2>
-            <p>Connect a local folder or an Obsidian vault. Obsidian Markdown notes can be previewed in read-only mode; other folders expose directory metadata only. Your files remain in their original location.</p>
-            <Button onClick={() => void connect()} disabled={busy}><FolderOpen size={14} /> Connect folder</Button>
-          </div>
+          {loading ? (
+            <div className="storage-empty-state" role="status">Loading Storage status…</div>
+          ) : (
+            <div className="storage-empty">
+              <HardDrive size={32} />
+              <h2>No local folder connected</h2>
+              <p>Connect a local folder or an Obsidian vault. Obsidian Markdown notes can be previewed in read-only mode; other folders expose directory metadata only. Your files remain in their original location.</p>
+              <Button onClick={() => void connect()} disabled={busy}><FolderOpen size={14} /> Connect folder</Button>
+            </div>
+          )}
         </Card>
       ) : (
         <>

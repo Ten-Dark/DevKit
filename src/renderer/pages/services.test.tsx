@@ -624,7 +624,9 @@ describe('Services page', () => {
   it('registers a local process service using the form values', async () => {
     render(<ServicesPage />)
     fireEvent.click(screen.getByRole('button', { name: /Register service/ }))
-    expect(screen.getByText(/forcefully terminates the managed process and every process contained in its Job Object/)).toBeTruthy()
+    expect(screen.getByText(/On Windows, Stop forcefully terminates the managed service and its child processes/)).toBeTruthy()
+    expect(screen.getByText("Execution details")).toBeTruthy()
+    expect(screen.getByText(/shell execution disabled/)).toBeTruthy()
 
     fireEvent.change(screen.getByPlaceholderText('Local API'), { target: { value: 'Local API' } })
     fireEvent.change(screen.getByPlaceholderText('C:\\Program Files\\...'), { target: { value: 'C:/Tools/node.exe' } })
