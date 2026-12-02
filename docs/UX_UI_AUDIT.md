@@ -148,7 +148,8 @@ A reachable API is not presented as proof of authenticated access or healthy Wor
 | Priority | Area | Finding / remaining work | Proposed action |
 |---|---|---|---|
 | P1 | Services | Manager and Worker status dimensions still need a consistent visual status vocabulary across all service cards and Overview | Introduce shared state presentation after auditing all current state variants and consumers |
-| P1 | Services | The service registration form exposes process-level behavior and forceful Windows Job Object shutdown details inline | Move implementation details to contextual help / Advanced details; preserve explicit warning before registration |
+| Resolved | Services | The service registration form exposed process-level behavior and forceful Windows shutdown details inline | Kept the forceful-stop warning visible before registration; moved execution constraints and Job Object details into a keyboard-accessible native disclosure |
+| Resolved | Overview | Storage summary showed “Not connected” when both status IPC reads had failed, conflating unavailable telemetry with a confirmed disconnected state | Track Storage and Karakeep read failures separately; show “Unavailable” and a retry hint when status cannot be read, while preserving “Not connected” only when both reads succeed and return no source |
 | Resolved | Documentation | The uploaded brief referenced Master Spec v1.1.1 and the audit had conflicting v1.2.2/v1.2.3 links | Canonicalized the active specification as v1.2.4, archived v1.2.3 and updated active inbound links |
 | P2 | Overview | Overview is currently a small status-and-tools landing page, not a full workspace activity view | Add only real events and project/workflow information when corresponding APIs exist |
 | P2 | MCP & Integrations | Library discovery, saved connections, trust and runtime ownership need a page-level IA review | Review actual routes, schemas and connection states before regrouping |
@@ -165,8 +166,9 @@ A reachable API is not presented as proof of authenticated access or healthy Wor
 - Sidebar component tests: **3 passed**.
 - Services page tests: **20 passed**.
 - Combined focused tests: **23 passed**.
-- Full repository suite: **600 passed, 1 skipped across 60 files**.
-- ESLint: passed.
+- Full repository suite after this slice: **614 passed, 7 skipped across 60 files**.
+- Focused Overview and Services UI tests: **44/44 passed** after the registration-guidance and Storage status semantics slice.
+- ESLint for the touched renderer files: passed.
 - TypeScript `tsc --noEmit`: passed.
 - Production build: passed, including Windows native process-control integration and fault-injection checks.
 - Dev Electron E2E: **5/5 passed**.
@@ -194,11 +196,19 @@ No claim of WCAG conformance is made.
 
 ## 8. Next implementation order
 
-1. Complete Services interaction/state review, especially service registration, destructive actions and error recovery.
-2. Review Overview, MCP & Integrations and Storage against their actual data contracts.
+1. Complete Services destructive-action and error-recovery review; the registration-guidance issue is resolved.
+2. Review MCP & Integrations and Storage against their actual data contracts; Overview's failed-read state semantics are resolved.
 3. Consolidate semantic status tokens and reusable interaction patterns based on repeated use.
 4. Review Settings and developer utilities.
 5. Perform multi-size visual, keyboard and packaged-app validation.
 6. Update the roadmap only when a bounded UX stage is accepted.
 
 The next changes should continue as small, verified vertical slices. This report is an active audit record; it does not mark the product-wide redesign complete.
+
+## 9. Latest implementation slice — 2026-12-02
+
+- Services registration now presents the forceful Windows stop behavior as a visible pre-registration warning. Low-level execution constraints are available under a native `details` disclosure; the warning itself is not hidden.
+- Overview now distinguishes failed Storage/Karakeep status reads from a successful read that confirms no source is connected. If one source is connected while the other read fails, the card retains the known connected source and flags the incomplete status.
+- No backend contracts, lifecycle operations, data ownership, or service process behavior changed.
+- Verification: Home 17/17 and Services 27/27 focused tests; touched-file ESLint and repository TypeScript checks passed.
+- Still outstanding: destructive-action/error-recovery review across Services, full MCP & Integrations and Storage IA review, multi-size visual walkthrough, keyboard walkthrough, and formal accessibility conformance audit.

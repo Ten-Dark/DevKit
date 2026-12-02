@@ -42,7 +42,7 @@ export default function Home({ favorites, onToggleFavorite, recents, onSelect, o
 
   const [workspaceLoading, setWorkspaceLoading] = useState(true)
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
-
+  const [storageStatusUnavailable, setStorageStatusUnavailable] = useState(false)
   const loadWorkspace = useCallback(async () => {
     const [servicesResult, mcpWorkersResult, mcpResult, storageResult, karakeepResult] = await Promise.allSettled([
       window.api.runtime.listServices(),
@@ -61,6 +61,7 @@ export default function Home({ favorites, onToggleFavorite, recents, onSelect, o
     })
     const failed = [servicesResult, mcpWorkersResult, mcpResult, storageResult, karakeepResult].filter((result) => result.status === 'rejected').length
     setWorkspaceError(failed > 0 ? 'Some workspace status could not be loaded. Use Refresh to retry.' : null)
+    setStorageStatusUnavailable(storageResult.status === 'rejected' || karakeepResult.status === 'rejected')
     setWorkspaceLoading(false)
   }, [])
 
@@ -87,6 +88,29 @@ export default function Home({ favorites, onToggleFavorite, recents, onSelect, o
   }, [workspace.mcpWorkers?.state, loadWorkspace])
 
   useEffect(() => { void Promise.resolve().then(loadWorkspace) }, [loadWorkspace])
+
+  const connectedStorageNames = [
+    workspace.storage?.state === 'connected' ? workspace.storage.name : null,
+    workspace.karakeep?.state === 'connected' ? workspace.karakeep.name : null,
+  ].filter((name): name is string => Boolean(name))
+  const connectedStorageCount = connectedStorageNames.length
+  const storageCardValue = workspaceLoading
+    ? '…'
+    : connectedStorageCount > 0
+      ? connectedStorageCount
+      : storageStatusUnavailable
+        ? 'Unavailable'
+        : workspace.storage || workspace.karakeep
+          ? 'Unavailable'
+          : 'Not connected'
+  const storageCardMeta = connectedStorageNames.length > 0
+    ? connectedStorageNames.join(' · ') + (storageStatusUnavailable ? ' · another source unavailable' : '') + ' · read-only'
+    : storageStatusUnavailable
+      ? 'Status unavailable · Refresh to retry'
+      : workspace.storage || workspace.karakeep
+        ? 'Source unavailable'
+        : 'No source connected'
+
   return (
     <div className="page">
       <PageHeader title="Workspace overview" description="Live status for your Runtime services, MCPWorkers, MCP connections, and Storage. Press Ctrl+K to navigate." />
@@ -122,8 +146,8 @@ export default function Home({ favorites, onToggleFavorite, recents, onSelect, o
           </button>
           <button type="button" className="workspace-overview-card" onClick={() => onSelect('storage')} aria-label="Open Storage">
             <span className="workspace-overview-card-title"><HardDrive size={15} /> Storage</span>
-            <strong className="workspace-overview-value">{workspaceLoading ? '…' : [workspace.storage?.state === 'connected', workspace.karakeep?.state === 'connected'].filter(Boolean).length || (workspace.storage || workspace.karakeep ? 'Unavailable' : 'Not connected')}</strong>
-            <span className="workspace-overview-meta">{[workspace.storage?.state === 'connected' ? workspace.storage.name : null, workspace.karakeep?.state === 'connected' ? workspace.karakeep.name : null].filter(Boolean).join(' · ') || (workspace.storage || workspace.karakeep ? 'Source unavailable' : 'No source connected')}{[workspace.storage?.state === 'connected', workspace.karakeep?.state === 'connected'].some(Boolean) ? ' · read-only' : ''}</span>
+            <strong className="workspace-overview-value">{storageCardValue}</strong>
+            <span className="workspace-overview-meta">{storageCardMeta}</span>
           </button>
         </div>
       </section>

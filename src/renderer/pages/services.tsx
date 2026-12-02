@@ -1027,7 +1027,15 @@ export default function ServicesPage() {
       {formOpen && (
         <Card>
           <CardTitle icon={<Plus size={16} />}>Register local service</CardTitle>
-          <CardBody>DevKit launches the selected executable directly with shell execution disabled. Shell scripts and secret environment variables are not accepted in this MVP. Windows stop forcefully terminates the managed process and every process contained in its Job Object. Graceful shutdown is not supported yet.</CardBody>
+          <div className="service-registration-guidance">
+            <p className="service-registration-warning" role="note">
+              <strong>Important:</strong> On Windows, Stop forcefully terminates the managed service and its child processes. Graceful shutdown is not supported yet.
+            </p>
+            <details className="service-registration-details">
+              <summary>Execution details</summary>
+              <p>DevKit launches the selected executable directly with shell execution disabled. Only .exe and .com executables are accepted. Shell scripts and secret environment variables are not supported in this MVP. Windows process trees are contained in a Job Object and are terminated together when stopped.</p>
+            </details>
+          </div>
           <form className="service-form" onSubmit={handleRegister}>
             <div className="service-form-grid">
               <FormField label="Display name">
