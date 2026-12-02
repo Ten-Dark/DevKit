@@ -223,7 +223,7 @@ export function normalizeAgentProfileInput(value: unknown): Omit<AgentProfile, '
     clientTargets: ['multi-ai-aggregator'],
     workerPermissions,
     skills,
-    toolRouterCallerSecretRefId: secretRefId,
+    toolRouterCallerSecretRefId: secretRefId as string | null,
     executionPolicy: AGENT_PROFILE_EXECUTION_POLICY,
     approvalPolicy: AGENT_PROFILE_APPROVAL_POLICY,
   }
