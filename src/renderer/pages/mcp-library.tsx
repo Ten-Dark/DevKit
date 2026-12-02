@@ -177,12 +177,16 @@ export default function McpLibraryPage() {
   const [query, setQuery] = useState('')
   const [servers, setServers] = useState<McpRegistryServer[]>([])
   const [cursor, setCursor] = useState<string | undefined>()
-  const [loadingRegistry, setLoadingRegistry] = useState(false)
+  const [loadingRegistry, setLoadingRegistry] = useState(true)
+  const [registryLoadFailed, setRegistryLoadFailed] = useState(false)
   const [registryCount, setRegistryCount] = useState(0)
   const [connections, setConnections] = useState<McpConnectionSummary[]>([])
+  const [loadingConnections, setLoadingConnections] = useState(true)
+  const [connectionsLoadFailed, setConnectionsLoadFailed] = useState(false)
   const [localServices, setLocalServices] = useState<LocalIntegrationStatus[]>([])
   const [projectsRoot, setProjectsRoot] = useState('')
-  const [loadingLocal, setLoadingLocal] = useState(false)
+  const [loadingLocal, setLoadingLocal] = useState(true)
+  const [localStatusLoadFailed, setLocalStatusLoadFailed] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [manualOpen, setManualOpen] = useState(false)
   const [revealManualSecrets, setRevealManualSecrets] = useState(false)
@@ -199,18 +203,23 @@ export default function McpLibraryPage() {
   const refreshConnections = useCallback(async () => {
     try {
       setConnections(await window.api.mcp.listConnections())
+      setConnectionsLoadFailed(false)
     } catch (cause) {
+      setConnectionsLoadFailed(true)
       setError(cause instanceof Error ? cause.message : 'Could not load saved MCP connections.')
     }
   }, [])
 
   const refreshLocalServices = useCallback(async () => {
     setLoadingLocal(true)
+    setLocalStatusLoadFailed(false)
     try {
       const result = await window.api.integrations.getStatuses()
       setProjectsRoot(result.projectsRoot)
       setLocalServices(result.integrations)
+      setLocalStatusLoadFailed(false)
     } catch (cause) {
+      setLocalStatusLoadFailed(true)
       setError(cause instanceof Error ? cause.message : 'Could not inspect local integrations.')
     } finally {
       setLoadingLocal(false)
@@ -219,13 +228,16 @@ export default function McpLibraryPage() {
 
   const searchRegistry = useCallback(async (reset: boolean) => {
     setLoadingRegistry(true)
+    setRegistryLoadFailed(false)
     setError(null)
     try {
       const result = await window.api.mcp.searchRegistry(query.trim(), reset ? undefined : cursor)
       setServers((current) => reset ? result.servers : [...current, ...result.servers])
       setCursor(result.nextCursor)
       setRegistryCount(result.count)
+      setRegistryLoadFailed(false)
     } catch (cause) {
+      setRegistryLoadFailed(true)
       setError(cause instanceof Error ? cause.message : 'Could not search the official MCP Registry.')
     } finally {
       setLoadingRegistry(false)
@@ -235,24 +247,44 @@ export default function McpLibraryPage() {
   useEffect(() => {
     let cancelled = false
     void window.api.mcp.listConnections().then((savedConnections) => {
-      if (!cancelled) setConnections(savedConnections)
+      if (!cancelled) {
+        setConnections(savedConnections)
+        setConnectionsLoadFailed(false)
+      }
     }).catch((cause: unknown) => {
-      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load saved MCP connections.')
+      if (!cancelled) {
+        setConnectionsLoadFailed(true)
+        setError(cause instanceof Error ? cause.message : 'Could not load saved MCP connections.')
+      }
+    }).finally(() => {
+      if (!cancelled) setLoadingConnections(false)
     })
     void window.api.integrations.getStatuses().then((localStatus) => {
       if (cancelled) return
       setProjectsRoot(localStatus.projectsRoot)
       setLocalServices(localStatus.integrations)
+      setLocalStatusLoadFailed(false)
     }).catch((cause: unknown) => {
-      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not inspect local integrations.')
+      if (!cancelled) {
+        setLocalStatusLoadFailed(true)
+        setError(cause instanceof Error ? cause.message : 'Could not inspect local integrations.')
+      }
+    }).finally(() => {
+      if (!cancelled) setLoadingLocal(false)
     })
     void window.api.mcp.searchRegistry('').then((registryPage) => {
       if (cancelled) return
       setServers(registryPage.servers)
       setCursor(registryPage.nextCursor)
       setRegistryCount(registryPage.count)
+      setRegistryLoadFailed(false)
     }).catch((cause: unknown) => {
-      if (!cancelled) setError(cause instanceof Error ? cause.message : 'Could not load the official MCP Registry.')
+      if (!cancelled) {
+        setRegistryLoadFailed(true)
+        setError(cause instanceof Error ? cause.message : 'Could not load the official MCP Registry.')
+      }
+    }).finally(() => {
+      if (!cancelled) setLoadingRegistry(false)
     })
     return () => { cancelled = true }
   }, [])
@@ -473,7 +505,7 @@ export default function McpLibraryPage() {
         <div className="mcp-section-heading">
           <div>
             <h2>Desktop integrations</h2>
-            <p>Configure the Multi-AI Aggregator desktop app. MCP servers and Worker lifecycle are managed by MCPWorkers.</p>
+            <p>Configure the Multi-AI Aggregator desktop app. LocalMCP and LocalMCP Tunnel Worker Instances are managed by MCPWorkers; saved MCP connections below are managed by DevKit.</p>
           </div>
           <Button variant="secondary" onClick={() => void refreshLocalServices()} disabled={loadingLocal}>
             <RefreshCw size={14} className={loadingLocal ? 'mcp-spin' : undefined} /> Refresh
@@ -486,7 +518,13 @@ export default function McpLibraryPage() {
           <Button variant="ghost" onClick={() => void chooseProjectsRoot()}>Change</Button>
         </div>
         <div className="mcp-local-grid">
-          {localServices.map((service) => (
+          {loadingLocal && localServices.length === 0 ? (
+            <div className="empty-state" role="status"><LoaderCircle size={18} className="mcp-spin" /> Loading desktop integration status…</div>
+          ) : localStatusLoadFailed ? (
+            <div className="empty-state">Desktop integration status unavailable. Refresh to retry.</div>
+          ) : localServices.length === 0 ? (
+            <div className="empty-state">No desktop integration status available.</div>
+          ) : localServices.map((service) => (
             <Card key={service.id}>
               <div className="mcp-local-card-top">
                 <span className="mcp-local-icon">
@@ -622,7 +660,11 @@ export default function McpLibraryPage() {
             <span>{registryCount.toLocaleString()} matching registry entries</span>
             <span>Latest published versions · status verified from registry metadata</span>
           </div>
-          {servers.length === 0 && !loadingRegistry ? (
+          {loadingRegistry && servers.length === 0 ? (
+            <div className="empty-state" role="status"><LoaderCircle size={18} className="mcp-spin" /> Loading Registry entries…</div>
+          ) : registryLoadFailed ? (
+            <div className="empty-state">Registry results unavailable. Refresh to retry.</div>
+          ) : servers.length === 0 ? (
             <div className="empty-state"><Blocks size={34} /><p>No MCP servers found.</p><span>Try a different search query.</span></div>
           ) : (
             <div className="mcp-server-grid">
@@ -654,7 +696,11 @@ export default function McpLibraryPage() {
             </div>
             <Button variant="secondary" onClick={() => void refreshConnections()}><RefreshCw size={13} /> Refresh</Button>
           </div>
-          {connections.length === 0 ? (
+          {loadingConnections && connections.length === 0 ? (
+            <div className="empty-state" role="status"><LoaderCircle size={18} className="mcp-spin" /> Loading saved MCP connections…</div>
+          ) : connectionsLoadFailed ? (
+            <div className="empty-state">Saved MCP connections unavailable. Refresh to retry.</div>
+          ) : connections.length === 0 ? (
             <div className="empty-state"><Unplug size={34} /><p>No MCP connections saved.</p><span>Find a server in Discover or add one manually.</span></div>
           ) : (
             <div className="mcp-connection-list">

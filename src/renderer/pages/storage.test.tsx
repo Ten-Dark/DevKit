@@ -88,6 +88,8 @@ describe('Storage page', () => {
     expect(screen.queryByLabelText('Karakeep API key')).toBeNull()
     expect(screen.queryByLabelText('KeePassXC master password')).toBeNull()
     expect(screen.getByText(/separate secure PowerShell prompt/)).toBeTruthy()
+    expect((screen.getByLabelText('KeePassXC database path') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('KeePassXC entry path') as HTMLInputElement).value).toBe('')
   })
 
   it('checks Karakeep connectivity without requesting or displaying bookmarks', async () => {
@@ -114,15 +116,16 @@ describe('Storage page', () => {
 
   it('connects Karakeep through KeePassXC without collecting the master password in Renderer', async () => {
     render(<StoragePage />)
+    fireEvent.change(screen.getByLabelText('KeePassXC database path'), { target: { value: 'C:' + String.fromCharCode(92) + 'Secrets' + String.fromCharCode(92) + 'dev.kdbx' } })
+    fireEvent.change(screen.getByLabelText('KeePassXC entry path'), { target: { value: 'Integrations/Karakeep' } })
     fireEvent.click(screen.getByRole('button', { name: 'Connect with KeePassXC' }))
-
     await waitFor(() => expect(karakeepApi.connectWithSecretReference).toHaveBeenCalledWith(
       'http://localhost:3001',
       {
         providerId: 'keepassxc',
         reference: {
-          databasePath: 'Y:' + String.fromCharCode(92) + 'data' + String.fromCharCode(92) + 'system_cache.dll',
-          entryPath: 'Dev Secrets/SSH & APIes/Karakeep',
+          databasePath: 'C:' + String.fromCharCode(92) + 'Secrets' + String.fromCharCode(92) + 'dev.kdbx',
+          entryPath: 'Integrations/Karakeep',
           attribute: 'Password',
         },
       },
@@ -146,10 +149,40 @@ describe('Storage page', () => {
     expect(screen.queryByText(bookmark.title)).toBeNull()
   })
 
+  it('keeps the local folder in a loading state until the initial status request resolves', async () => {
+    let resolveStatus!: (value: null) => void
+    storageApi.getStatus.mockReturnValue(new Promise<null>((resolve) => { resolveStatus = resolve }))
+    render(<StoragePage />)
+    expect(screen.getByText('Loading Storage status…')).toBeTruthy()
+    expect(screen.queryByText('No local folder connected')).toBeNull()
+    resolveStatus(null)
+    expect(await screen.findByText('No local folder connected')).toBeTruthy()
+  })
+
   it('shows an empty local folder state until a source is connected', async () => {
     render(<StoragePage />)
     expect(await screen.findByText('No local folder connected')).toBeTruthy()
     expect(screen.getByText(/Your files remain in their original location/)).toBeTruthy()
+  })
+
+  it('shows Karakeep status as unavailable after a failed read and allows retry', async () => {
+    karakeepApi.getStatus.mockRejectedValueOnce(new Error('Status endpoint unavailable')).mockResolvedValue(null)
+    render(<StoragePage />)
+
+    expect(await screen.findAllByText('Unavailable')).toHaveLength(2)
+    expect(screen.getByText('Status endpoint unavailable')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry status' }))
+    expect(await screen.findAllByText('Not connected')).toHaveLength(2)
+    expect(screen.queryByText('Status endpoint unavailable')).toBeNull()
+  })
+
+  it('surfaces local Storage refresh failures instead of leaving a silent stale state', async () => {
+    storageApi.getStatus.mockResolvedValue(source)
+    render(<StoragePage />)
+    expect(await screen.findByText('architecture.md')).toBeTruthy()
+    storageApi.getStatus.mockRejectedValueOnce(new Error('Storage status refresh failed'))
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await screen.findByText('Storage status refresh failed')).toBeTruthy()
   })
 
   it('connects a folder and lists only read-only metadata', async () => {
