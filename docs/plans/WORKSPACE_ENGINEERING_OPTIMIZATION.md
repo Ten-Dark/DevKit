@@ -1,6 +1,6 @@
 # Workspace Engineering & Optimization Plan
 
-**Status:** Approved direction; execution not yet started
+**Status:** W0 baseline in progress — 2026-12-02
 **Owner:** DevKit as the user-facing workspace/control plane; each connected project retains its own implementation and runtime ownership
 **Scope:** DevKit, MCPWorkers, Multi-AI Aggregator, development tooling and agent workflows, approved MCP/Skills integrations, and connected workspace services
 **Roadmap relationship:** Mandatory readiness phase before resuming the next planned DevKit feature (F-10 Port Inspector). This plan does not replace or reorder the existing product feature sequence.
@@ -39,6 +39,36 @@ Until this phase passes its exit gate:
 | Development infrastructure | MCP/Skills used by agents, repository context, code navigation, static analysis, tests, GitHub workflow and agent instructions | Existing LocalMCP / LocalMCP-Tunnel environment is protected |
 | Connected workspace services | Karakeep, Obsidian, GitHub and other explicitly connected systems | Respect each service's data and lifecycle ownership |
 | Human/agent workflow | Task intake, context preparation, implementation, delegation, verification, handoff and documentation | Default to one focused agent/workstream; parallelize only when useful |
+
+### 3.1 Initial workspace baseline — 2026-12-02
+
+**Status:** W0 is in progress. This is a read-only inventory snapshot, not a completed health assessment.
+
+- **DevKit:** `main` is synchronized with `origin/main` and clean. The current accepted baseline includes Stage 2 and the MP-05 package-provisioning acceptance follow-up. Product feature delivery remains paused; F-10 is still next after the readiness gate.
+- **MCPWorkers:** `main` is synchronized with `origin/main` and clean. The current baseline includes the read-only status CLI and DeepSeek native account/Agent implementation. Live native account sign-in, live native Messages Tool Calling, combined Manager-owned installed-package + live Desktop E2E, and upgrade/rollback acceptance remain open. DeepSeek package activation and production cutover remain disabled.
+- **Multi-AI Aggregator:** the `main` worktree contains pre-existing uncommitted provider-runtime changes. They are preserved and were not staged, committed, reset or rebuilt during this baseline. The current working-tree documentation records local type/security tests and an isolated runtime smoke; these are not release or authenticated browser-provider acceptance.
+- **Where Guides Meet:** the `main` worktree contains pre-existing uncommitted API, authentication, persistence and favorites work. It is preserved and was not staged, committed or rewritten.
+- **LocalMCP and LocalMCP-Tunnel:** both contain pre-existing local changes and remain explicitly protected. No installation, configuration, profile, process or source file was modified.
+- **Other workspace components:** the Web MCP Bridge repositories and N6 Control prototype were inventoried. N6 Control remains a static read-only prototype; its own documentation explicitly prohibits treating it as an installed or authenticated router control panel.
+- **Worktrees:** one stale, dirty MCPWorkers worktree was preserved in a separate local-only archival commit and left clean; it was not pushed or proposed for integration because its contents predate current ownership and project-context safeguards. Other inspected worktrees were clean; stale branches were left in place rather than deleted.
+- **Agent tooling:** the current tool session exposes Computer, Context7 and Playwright MCP servers, plus focused audit, development, Git, testing and UI Skills. CodeGraph is not exposed in this session's active tool list; this observation does not establish whether a separate local installation exists.
+- **Connected services:** Karakeep's three Docker services were observed running, with the web service reporting healthy. Its data volume has a critically small remaining free-space margin. No Docker prune, volume cleanup, import, restart or other lifecycle action was performed.
+- **Workspace launcher:** the root `services.ps1` still contains a Chat2Agent start target even though the Chat2Agent directory is absent and the integration is retired. Do not use its aggregate `start all` path until the stale target is reconciled; Chat2Agent must not be restored or activated.
+
+#### Initial evidence requiring focused follow-up
+
+These are preliminary findings from source inspection. They are not yet a complete P0–P3 backlog and must be revalidated against the exact working-tree revision before remediation.
+
+| Ref | Preliminary priority | Evidence | Follow-up |
+|---|---|---|---|
+| W0-01 | P1 — operational reliability | The connected Karakeep data volume is close to full while Karakeep and Meilisearch are active. | Establish a safe capacity threshold, growth baseline and verified backup/recovery path before further bulk imports. Do not reclaim Docker or user data speculatively. |
+| W0-02 | P1 — security contract | In the uncommitted Aggregator provider-runtime UI, `RuntimeProvidersPanel` stores the raw API key in React state and forwards it through the preload IPC API. This conflicts with the workspace rule that raw secrets must not reside in renderer state. | Review the complete secret-entry path and select the smallest design that keeps raw credentials out of renderer state while preserving explicit user entry and `safeStorage` protection. Do not modify the active Aggregator worktree during baseline. |
+| W0-03 | P2 — data integrity | `ProviderService.save/remove` persist provider profiles through one fixed `.tmp` path without an evident serialized write queue. Concurrent profile mutations may race or lose updates. | Add a deterministic concurrent save/remove regression test, then serialize the persistence transaction and verify reload durability. Revalidate against the active Aggregator changes before implementation. |
+| W0-04 | P2 — documentation integrity | Where Guides Meet's README and content-model text still describe a launch-only Worker and no persistence/authentication, while its architecture document and current Worker/API source describe D1, Telegram sessions, favorites and preferences. | Reconcile the owning docs to the verified deployed/current implementation; distinguish deployed, working-tree and planned behavior. Preserve the active uncommitted changes. |
+| W0-05 | P2 — operational usability | The root service launcher retains a Chat2Agent start target although that component is retired and its directory is absent. | Remove or explicitly quarantine the stale launcher path only after backing up the standalone script and verifying the remaining service start/stop sequence. Never start Chat2Agent. |
+| W0-06 | P2 — UX verification | The DevKit UX audit records that multi-size manual visual review and formal accessibility conformance review have not been performed. | Complete a read-only visual/keyboard pass on the existing implemented pages; do not introduce placeholder routes or claim WCAG conformance without evidence. |
+
+The current snapshot deliberately preserves all pre-existing dirty worktrees and protected runtime state. Repository-level remediation must wait until the owner and exact scope of each active change are clear.
 
 The review must distinguish implemented, verified, accepted, planned, proposed, deferred and external capabilities. A roadmap entry or architecture proposal is not evidence of an implemented feature.
 
