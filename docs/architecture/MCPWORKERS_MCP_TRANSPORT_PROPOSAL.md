@@ -1,18 +1,22 @@
 # MCPWorkers-Managed MCP Transport — Proposal
 
-**Status:** Proposed contract; not implemented or accepted
+**Status:** Future proposal for Manager-owned stdio Worker execution; not implemented or accepted
+
 **Owner:** MCPWorkers Manager
+
 **DevKit role:** Consumer and project-level configuration/control plane
+
 **First intended worker:** CodeGraph
 **Supersedes:** No existing API v1 route or Worker lifecycle operation
 
-## 1. Problem statemen
 
-MCPWorkers Public API v1 currently manages Worker Definitions and Instances: discovery, health, explicit lifecycle, configuration and package-management operations under Manager ownership. The DevKit external client currently has only the `workers.read`, `workers.health`, and `workers.lifecycle` scopes.
+## 1. Problem statement
 
-This is a control plane, not an MCP gateway. Capability matching returns eligible Worker Instances; it does not forward JSON-RPC messages. API v1 does not currently define a generic MCP endpoint, per-client tool authorization, or transport ownership for third-party MCP processes.
+MCPWorkers Public API v1 remains the Manager control plane for Worker Definitions and Instances: discovery, health, explicit lifecycle, configuration and package-management operations. It does not forward MCP JSON-RPC messages.
 
-DevKit must not work around this gap by starting CodeGraph or another local MCP server directly. The missing transport belongs in MCPWorkers and must be specified and tested there first.
+MCPWorkers Tool Router v1 is now implemented as a separate loopback data-plane process for already-running, explicitly declared, authenticated Worker HTTP endpoints. It is not a Manager API route, does not own Worker lifecycle and does not launch stdio-backed MCP servers.
+
+This proposal therefore covers the remaining gap for stdio-backed MCP servers such as CodeGraph: Manager-owned process creation, transport forwarding, session cleanup and lifecycle observability. DevKit must not work around this gap by starting CodeGraph or another local MCP server directly; that future transport belongs in MCPWorkers and must be specified and tested there first.
 
 ## 2. Goals
 
@@ -82,7 +86,7 @@ For the first version:
 
 ## 6. Worker Adapter extension
 
-A Worker that exposes MCP tools must declare an explicit transport capability and implement a Manager-owned adapter surface. The exact TypeScript shape is an implementation decision, but it must provide equivalent operations to:
+For a stdio-backed MCP server, the Worker must declare an explicit transport capability and implement a Manager-owned adapter surface. This is separate from Tool Router v1, which routes only to already-running HTTP endpoints. The exact TypeScript shape is an implementation decision, but it must provide equivalent operations to:
 
 - Inspect whether the installed Worker version supports the declared MCP transport.
 - Validate the project-scoped configuration before launch.
@@ -195,4 +199,4 @@ The Aggregator owns model orchestration, synthesis, task iteration limits, appro
 
 A provider such as DeepSeek Free Chat may not expose native MCP or structured tool calling. In that case, the browser adapter and Aggregator must implement a controlled, tested tool-use loop. Do not treat the browser chat as an MCP host, and do not claim provider compatibility until an end-to-end acceptance test passes.
 
-This section extends the proposal's intended client model; it does not add any endpoint or capability to the current MCPWorkers API v1. The transport remains proposed until separately versioned, implemented and accepted.
+This section extends the proposal's intended client model; it does not add any endpoint or capability to the current MCPWorkers Public API v1. The Manager-owned stdio extension remains proposed and does not replace or change the separately implemented Tool Router v1.

@@ -286,7 +286,7 @@ MCP servers expose protocol capabilities and have transport/process concerns. Sk
 ## Accepted cross-project target decisions
 
 - [ADR-0003 — Multi-AI Collective Synthesis and Worker Execution Handoff](decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md) — accepted DevKit target workflow: Plan/Code modes, collective synthesis before every Code Mode Worker handoff, and explicit DevKit / Aggregator / MCPWorkers / Skills ownership. Cross-project APIs and end-to-end implementation remain pending.
-
+- [ADR-0004 — MCPWorkers Tool Router v1 as a separate MCP data plane](decisions/ADR-0004-mcpworkers-tool-router-data-plane.md) — accepted boundary between Manager control API and standalone loopback HTTP data plane; Worker lifecycle remains Manager-owned, and the stdio transport remains future work.
 ## Decision review policy
 
 Reopen a decision only when a real integration, test, security review, packaging constraint or user requirement provides new evidence. Record the changed decision and migration impact here; do not repeatedly re-audit settled decisions without a trigger.

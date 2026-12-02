@@ -113,7 +113,7 @@ Stage 1 implementation and acceptance are documented in [Stage 1 — DevKit Runt
 
 This file is a historical stage acceptance record, not a competing architecture specification. For current instructions use:
 
-- [Master Product & Architecture Specification](../DEVKIT_MASTER_SPEC_v1.2.5.md)
+- [Master Product & Architecture Specification](../DEVKIT_MASTER_SPEC_v1.2.6.md)
 - [Product Vision](../PRODUCT_VISION.md)
 - [Roadmap](../ROADMAP.md)
 - [Architecture Blueprint](ARCHITECTURE_BLUEPRINT.md)
