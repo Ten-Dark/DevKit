@@ -18,6 +18,7 @@ function assertIntegrationId(value: unknown): asserts value is LocalIntegrationI
 export function registerLocalIntegrationHandlers(
   manager: LocalIntegrationsManager,
   multiAggregator: MultiAggregatorManager,
+  resolveProfileCaller?: (projectRoot: string, profileId: string) => Promise<{ endpoint: string; callerToken: string }>,
 ): void {
   registerTrustedRuntimeIpcHandler('integrations:getStatuses', async () => {
     const snapshot = await manager.getStatuses()
@@ -63,6 +64,27 @@ export function registerLocalIntegrationHandlers(
     assertIntegrationId(id)
     return multiAggregator.stop()
   })
+
+  if (resolveProfileCaller) {
+    registerTrustedRuntimeIpcHandler('integrations:connectToolRouter', async (_event, projectRoot: unknown, profileId: unknown) => {
+      if (typeof projectRoot !== 'string' || typeof profileId !== 'string') {
+        throw new Error('Project root and Agent Profile ID are required.')
+      }
+      const credentials = await resolveProfileCaller(projectRoot, profileId)
+      try {
+        return await multiAggregator.connectToolRouter(profileId, credentials.endpoint, credentials.callerToken)
+      } finally {
+        credentials.callerToken = ''
+      }
+    })
+    registerTrustedRuntimeIpcHandler('integrations:disconnectToolRouter', async (_event, profileId: unknown) => {
+      if (typeof profileId !== 'string') throw new Error('Agent Profile ID is required.')
+      return multiAggregator.disconnectToolRouter(profileId)
+    })
+    registerTrustedRuntimeIpcHandler('integrations:getToolRouterStatus', async () => {
+      return multiAggregator.getToolRouterStatus()
+    })
+  }
 }
 
 export interface McpWorkersHandlerOptions {

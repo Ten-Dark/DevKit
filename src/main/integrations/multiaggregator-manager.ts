@@ -1,12 +1,15 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
+import type { Duplex } from 'node:stream'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ensureSafeDirectory, resolveWorkspacePaths } from '../workspace.js'
 import type { LocalIntegrationStatus } from './local-integrations.js'
+import { AggregatorControlPipe } from './aggregator-control-pipe.js'
 
 const MAX_SETTINGS_BYTES = 16 * 1024
 const STATUS_TIMEOUT_MS = 10_000
+const CONTROL_READY_TIMEOUT_MS = 10_000
 const STOP_HINT = 'Close Multi-AI Aggregator from its own window. DevKit does not force-terminate this external application.'
 
 function quotePowerShell(value: string): string {
@@ -21,18 +24,8 @@ function powershellPath(): string {
 function runPowerShell(script: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(powershellPath(), [
-      '-NoProfile',
-      '-NonInteractive',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-Command',
-      script,
-    ], {
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      shell: false,
-    })
-
+      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script,
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], shell: false })
     let stdout = ''
     let stderr = ''
     let settled = false
@@ -47,13 +40,12 @@ function runPowerShell(script: string): Promise<string> {
       child.kill()
       finish(new Error('Multi-AI Aggregator status probe timed out.'))
     }, STATUS_TIMEOUT_MS)
-
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => { stdout = (stdout + chunk).slice(-16_000) })
     child.stderr.on('data', (chunk: string) => { stderr = (stderr + chunk).slice(-4_000) })
-    child.once('error', (error) => finish(error))
-    child.once('close', (code) => {
+    child.once('error', error => finish(error))
+    child.once('close', code => {
       if (code !== 0) finish(new Error(stderr.trim() || 'Could not inspect Multi-AI Aggregator process state.'))
       else finish()
     })
@@ -70,6 +62,8 @@ export class MultiAggregatorManager {
   private executablePath: string | null = null
   private initialized?: Promise<void>
   private operationQueue: Promise<void> = Promise.resolve()
+  private aggregatorChild: ChildProcess | null = null
+  private controlPipe: AggregatorControlPipe | null = null
 
   constructor(settingsPath = path.join(resolveWorkspacePaths().services, 'multiaggregator.json')) {
     this.settingsPath = settingsPath
@@ -150,6 +144,9 @@ export class MultiAggregatorManager {
     return this.enqueue(async () => {
       await this.initialize()
       if (!this.executablePath) return false
+      if (this.aggregatorChild && !this.aggregatorChild.killed) {
+        throw new Error('Disconnect and close Multi-AI Aggregator before clearing its executable.')
+      }
       const previous = this.executablePath
       this.executablePath = null
       try {
@@ -168,17 +165,12 @@ export class MultiAggregatorManager {
     await this.initialize()
     if (!this.executablePath) {
       return {
-        id: 'multiaggregator',
-        name: 'Multi-AI Aggregator',
-        state: 'unavailable',
+        id: 'multiaggregator', name: 'Multi-AI Aggregator', state: 'unavailable',
         description: 'Desktop AI workspace and local browser bridge.',
         detail: 'Select the installed Multi-AI Aggregator executable to enable launch from DevKit.',
-        canStart: false,
-        canStop: false,
-        stopHint: STOP_HINT,
+        canStart: false, canStop: false, stopHint: STOP_HINT,
       }
     }
-
     try {
       const stat = await fs.lstat(this.executablePath)
       if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('Configured executable is no longer a regular file.')
@@ -186,13 +178,12 @@ export class MultiAggregatorManager {
       if (realPath.toLocaleLowerCase() !== this.executablePath.toLocaleLowerCase()) {
         throw new Error('Configured executable resolves through a symbolic link.')
       }
-
       const script = [
         '$exe = ' + quotePowerShell(realPath),
         '$process = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -ieq $exe } | Select-Object -First 1',
         '$pidValue = if ($process) { [int]$process.ProcessId } else { $null }',
         '[pscustomobject]@{ running = [bool]($null -ne $process); pid = $pidValue } | ConvertTo-Json -Compress',
-      ].join('\n')
+      ].join('\\n')
       const output = await runPowerShell(script)
       const firstBrace = output.indexOf('{')
       const lastBrace = output.lastIndexOf('}')
@@ -203,59 +194,111 @@ export class MultiAggregatorManager {
       const running = record.running === true
       const pid = typeof record.pid === 'number' && Number.isInteger(record.pid) ? record.pid : undefined
       return {
-        id: 'multiaggregator',
-        name: 'Multi-AI Aggregator',
-        state: running ? 'running' : 'stopped',
+        id: 'multiaggregator', name: 'Multi-AI Aggregator', state: running ? 'running' : 'stopped',
         description: 'Desktop AI workspace and local browser bridge.',
         detail: running ? 'Application is running. Close it from its own window.' : 'Installed application is ready to launch.',
-        ...(pid ? { pid } : {}),
-        canStart: !running,
-        canStop: false,
-        stopHint: STOP_HINT,
+        ...(pid ? { pid } : {}), canStart: !running, canStop: false, stopHint: STOP_HINT,
       }
     } catch (error) {
       return {
-        id: 'multiaggregator',
-        name: 'Multi-AI Aggregator',
-        state: 'error',
+        id: 'multiaggregator', name: 'Multi-AI Aggregator', state: 'error',
         description: 'Desktop AI workspace and local browser bridge.',
         detail: error instanceof Error ? error.message : 'Could not inspect Multi-AI Aggregator.',
-        canStart: false,
-        canStop: false,
-        stopHint: STOP_HINT,
+        canStart: false, canStop: false, stopHint: STOP_HINT,
       }
     }
   }
 
+
   async start(): Promise<LocalIntegrationStatus> {
     await this.initialize()
     if (!this.executablePath) throw new Error('Select the Multi-AI Aggregator executable before launching it.')
+    if (this.aggregatorChild && this.controlPipe?.isReady) {
+      return {
+        id: 'multiaggregator', name: 'Multi-AI Aggregator', state: 'running',
+        description: 'Desktop AI workspace and local browser bridge.',
+        detail: 'Application launched by DevKit with its secure control channel.',
+        canStart: false, canStop: false, stopHint: STOP_HINT,
+      }
+    }
     const status = await this.getStatus()
-    if (status.state === 'running') return status
+    if (status.state === 'running') {
+      throw new Error('Multi-AI Aggregator is already running outside DevKit. Close it and relaunch from DevKit to enable the secure Worker control channel.')
+    }
     if (status.state === 'error' || status.state === 'unavailable') throw new Error(status.detail || 'Multi-AI Aggregator is unavailable.')
 
+    const inheritedEnvironment = [
+      'SystemRoot', 'WINDIR', 'PATH', 'TEMP', 'TMP',
+      'APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH',
+    ]
+    const childEnvironment = Object.fromEntries(
+      inheritedEnvironment.flatMap(key => process.env[key] === undefined ? [] : [[key, process.env[key]!]]),
+    )
     const child = spawn(this.executablePath, [], {
       cwd: path.dirname(this.executablePath),
-      detached: true,
+      detached: false,
       windowsHide: false,
-      stdio: 'ignore',
+      stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
       shell: false,
+      env: { ...childEnvironment, DEVKIT_CONTROL_FD: '3' },
     })
     await new Promise<void>((resolve, reject) => {
       child.once('error', reject)
       child.once('spawn', resolve)
     })
-    child.unref()
-    return {
-      id: 'multiaggregator',
-      name: 'Multi-AI Aggregator',
-      state: 'starting',
-      description: 'Desktop AI workspace and local browser bridge.',
-      detail: 'Launch requested. The application owns its window and shutdown lifecycle.',
-      canStart: false,
-      canStop: false,
-      stopHint: STOP_HINT,
+    const controlStream = child.stdio[3]
+    if (!controlStream || typeof controlStream === 'string') {
+      child.kill()
+      throw new Error('Could not establish the Aggregator secure control pipe.')
     }
+
+    const pipe = new AggregatorControlPipe(controlStream as Duplex)
+    pipe.start()
+    this.aggregatorChild = child
+    this.controlPipe = pipe
+    child.once('exit', () => {
+      pipe.close()
+      if (this.aggregatorChild === child) {
+        this.aggregatorChild = null
+        this.controlPipe = null
+      }
+    })
+    child.unref()
+    ;(controlStream as Duplex & { unref?: () => void }).unref?.()
+
+    try {
+      await pipe.waitUntilReady(CONTROL_READY_TIMEOUT_MS)
+    } catch (error) {
+      pipe.close()
+      child.kill()
+      this.aggregatorChild = null
+      this.controlPipe = null
+      throw error
+    }
+    return {
+      id: 'multiaggregator', name: 'Multi-AI Aggregator', state: 'running',
+      description: 'Desktop AI workspace and local browser bridge.',
+      detail: 'Application launched by DevKit with its secure control channel.',
+      canStart: false, canStop: false, stopHint: STOP_HINT,
+    }
+  }
+
+  async connectToolRouter(profileId: string, endpoint: string, callerToken: string): Promise<{
+    profileId: string; connected: true; toolCount: number; toolNames: string[]
+  }> {
+    if (!this.controlPipe?.isReady) throw new Error('Launch Multi-AI Aggregator from DevKit before connecting a Worker.')
+    return await this.controlPipe.request('tool-router.connect', {
+      profileId, endpoint, callerToken,
+    })
+  }
+  async disconnectToolRouter(profileId: string): Promise<{ profileId: string; disconnected: true }> {
+    if (!this.controlPipe?.isReady) throw new Error('Aggregator secure control channel is not available.')
+    return await this.controlPipe.request('tool-router.disconnect', { profileId })
+  }
+
+  async getToolRouterStatus(): Promise<{ profileIds: string[] }> {
+    if (!this.controlPipe?.isReady) return { profileIds: [] }
+    return await this.controlPipe.request('tool-router.get-status')
   }
 
   async stop(): Promise<LocalIntegrationStatus> {

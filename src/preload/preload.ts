@@ -94,6 +94,11 @@ contextBridge.exposeInMainWorld('api', {
     clearMultiAggregatorExecutable: (): Promise<boolean> => ipcRenderer.invoke('integrations:clearMultiAggregatorExecutable'),
     start: (id: LocalIntegrationId): Promise<LocalIntegrationStatus> => ipcRenderer.invoke('integrations:start', id),
     stop: (id: LocalIntegrationId): Promise<LocalIntegrationStatus> => ipcRenderer.invoke('integrations:stop', id),
+    connectToolRouter: (projectRoot: string, profileId: string): Promise<{ profileId: string; connected: true; toolCount: number; toolNames: string[] }> =>
+      ipcRenderer.invoke('integrations:connectToolRouter', projectRoot, profileId),
+    disconnectToolRouter: (profileId: string): Promise<{ profileId: string; disconnected: true }> =>
+      ipcRenderer.invoke('integrations:disconnectToolRouter', profileId),
+    getToolRouterStatus: (): Promise<{ profileIds: string[] }> => ipcRenderer.invoke('integrations:getToolRouterStatus'),
   },
   mcpWorkers: {
     getHealth: (): Promise<McpWorkersHealthStatus> => ipcRenderer.invoke('mcpworkers:getHealth'),
@@ -258,6 +263,9 @@ declare global {
         selectMultiAggregatorExecutable: () => Promise<string | null>
         start: (id: LocalIntegrationId) => Promise<LocalIntegrationStatus>
         stop: (id: LocalIntegrationId) => Promise<LocalIntegrationStatus>
+        connectToolRouter: (projectRoot: string, profileId: string) => Promise<{ profileId: string; connected: true; toolCount: number; toolNames: string[] }>
+        disconnectToolRouter: (profileId: string) => Promise<{ profileId: string; disconnected: true }>
+        getToolRouterStatus: () => Promise<{ profileIds: string[] }>
       }
       mcpWorkers: {
         getHealth: () => Promise<McpWorkersHealthStatus>
@@ -271,6 +279,7 @@ declare global {
         connect: (reference: { providerId: string; reference: Record<string, unknown> }) => Promise<McpWorkersConnectionStatus>
         unlock: () => Promise<McpWorkersConnectionStatus>
         disconnect: () => Promise<boolean>
+
         getCredentialClientStatus: () => Promise<McpWorkersConnectionStatus>
         connectCredentialClient: (reference: { providerId: string; reference: Record<string, unknown> }) => Promise<McpWorkersConnectionStatus>
         unlockCredentialClient: () => Promise<McpWorkersConnectionStatus>
