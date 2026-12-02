@@ -87,6 +87,7 @@ To validate the actual NSIS-installed application rather than `dist/win-unpacked
 
 ```powershell
 $env:PACKAGED_EXE = 'C:/path/to/installed/Dev Toolbox.exe'
+$env:MCPWORKERS_REPO = 'C:/path/to/MCPWorkers'
 npm run test:e2e:packaged
 ```
 
