@@ -147,7 +147,7 @@ describe('App navigation and recents', () => {
   })
 
   it('keeps the save queue usable after a rejected recents write', async () => {
-    api.saveSettings.mockRejectedValueOnce(new Error('disk full'))
+    api.saveSettings.mockRejectedValueOnce(new Error('storage write failed'))
     render(<App />)
     await waitFor(() => expect(api.getSettings).toHaveBeenCalled())
     fireEvent.click(screen.getByText('Open Project from Home'))
@@ -353,7 +353,7 @@ describe('App Recents lifecycle and failure handling', () => {
 
 describe('App combined Favorites and Recents persistence', () => {
   it('retries a failed Recents save with the current Favorites and Recents after a Favorite toggle', async () => {
-    api.saveSettings.mockRejectedValueOnce(new Error('disk full')).mockResolvedValueOnce({ success: true })
+    api.saveSettings.mockRejectedValueOnce(new Error('storage write failed')).mockResolvedValueOnce({ success: true })
     render(<App />)
     await waitFor(() => expect(api.getSettings).toHaveBeenCalled())
 
@@ -377,7 +377,7 @@ describe('App combined Favorites and Recents persistence', () => {
       favorites: ['project-to-markdown'],
       recents: ['xmind-to-markdown', 'project-to-markdown'],
     })
-    api.saveSettings.mockRejectedValueOnce(new Error('disk full')).mockResolvedValueOnce({ success: true })
+    api.saveSettings.mockRejectedValueOnce(new Error('storage write failed')).mockResolvedValueOnce({ success: true })
     render(<App />)
     await waitFor(() => expect(screen.getByTestId('home-recents').textContent).toBe('xmind-to-markdown,project-to-markdown'))
 
