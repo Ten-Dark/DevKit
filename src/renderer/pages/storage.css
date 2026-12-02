@@ -65,6 +65,11 @@
 @media (max-width: 720px) { .storage-karakeep-connect { grid-template-columns: 1fr; } .storage-karakeep-toolbar { align-items: stretch; flex-direction: column; } .storage-karakeep-toolbar .storage-source-actions { flex-wrap: wrap; } }
 .storage-security-note { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 11px; padding: 0 2px; }
 .storage-security-note svg { color: var(--success, #7aa98b); flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .storage-karakeep-heading { flex-wrap: wrap; align-items: flex-start; }
+  .storage-karakeep-heading .storage-connection-statuses { flex: 1 1 100%; margin-left: 52px; }
+}
+
 @media (max-width: 760px) {
   .storage-source-heading { align-items: flex-start; flex-wrap: wrap; }
   .storage-source-actions { width: 100%; margin-left: 54px; }
