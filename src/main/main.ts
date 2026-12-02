@@ -105,7 +105,7 @@ if (!hasSingleInstanceLock) {
       const localIntegrations = new LocalIntegrationsManager()
       const multiAggregator = new MultiAggregatorManager()
       await Promise.all([localIntegrations.initialize(), multiAggregator.initialize()])
-      registerLocalIntegrationHandlers(localIntegrations, multiAggregator)
+
 
       const storage = new ObsidianVaultStorageProvider()
       secretProviders = new SecretProviderRegistry()
@@ -160,6 +160,17 @@ if (!hasSingleInstanceLock) {
         toolRouterCallerSecrets,
       )
       registerAgentProfileHandlers(agentProfileStore, toolRouterCallerProvisioner)
+      registerLocalIntegrationHandlers(localIntegrations, multiAggregator, async (projectRoot, profileId) => {
+        const profile = await agentProfileStore.getProjectProfile(projectRoot, profileId)
+        if (!profile || !profile.allowedModes.includes('code') || !profile.toolRouterCallerSecretRefId) {
+          throw new Error('A Code Mode Agent Profile with a provisioned Tool Router caller is required.')
+        }
+        await toolRouterCallerProvisioner.provision(profile)
+        return {
+          endpoint: 'http://127.0.0.1:43128/mcp',
+          callerToken: await toolRouterCallerProvisioner.resolveForAggregator(profile.toolRouterCallerSecretRefId),
+        }
+      })
       mcpWorkersManagerRuntime = new McpWorkersManagerRuntime({
         processManager: runtime.processManager,
         client: mcpWorkersClient,
