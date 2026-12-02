@@ -1,8 +1,11 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AgentProfileStore } from './agent-profile-store.js'
+import type { ToolRouterCallerProvisioner } from './integrations/tool-router-caller-provisioner.js'
+import type { AgentProfileInput } from '../shared/agent-profile.js'
 
 const handlers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>())
 
@@ -33,7 +36,7 @@ describe('Agent Profile IPC', () => {
     registerAgentProfileHandlers(store)
   })
 
-  it('registers only project-scoped CRUD channels', () => {
+  it('registers only project-scoped CRUD channels without a caller provisioner', () => {
     expect([...handlers.keys()]).toEqual([
       'agentProfiles:list',
       'agentProfiles:get',
@@ -70,5 +73,84 @@ describe('Agent Profile IPC', () => {
     await expect(create({}, 'relative/project', profileInput)).rejects.toThrow(/absolute directory path/i)
     await expect(create({}, projectRoot, { name: '', callerToken: 'raw-secret' }))
       .rejects.toThrow(/unsupported fields|name must/i)
+  })
+
+  it('provisions callers only through Main Process services and revokes before permission changes', async () => {
+    handlers.clear()
+    const secretRefId = randomUUID()
+    const callerProvisioner = {
+      provision: vi.fn().mockResolvedValue({
+        secretRefId,
+        callerId: 'devkit-profile-test',
+        allowedTools: ['deepseek__read-file'],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }),
+      revoke: vi.fn().mockResolvedValue(true),
+      getSummary: vi.fn().mockResolvedValue(null),
+    } as unknown as ToolRouterCallerProvisioner
+    registerAgentProfileHandlers(store, callerProvisioner)
+
+    const create = handlers.get('agentProfiles:create')!
+    const provision = handlers.get('agentProfiles:provisionToolRouterCaller')!
+    const summary = handlers.get('agentProfiles:getToolRouterCallerSummary')!
+    const update = handlers.get('agentProfiles:update')!
+    const input: AgentProfileInput = {
+      name: 'Code profile',
+      allowedModes: ['plan', 'code'],
+      workerPermissions: [{
+        workerId: 'deepseek',
+        definitionId: 'deepseek',
+        version: '1.0.0',
+        instanceId: randomUUID(),
+        required: true,
+        requiredCapabilities: ['mcp.tools'],
+        tools: [{ name: 'read-file', access: 'read-only', approval: 'preapproved' }],
+      }],
+      toolRouterCallerSecretRefId: secretRefId,
+    }
+    const created = await create({}, projectRoot, input) as { id: string }
+    const provisioned = await provision({}, projectRoot, created.id)
+    expect(provisioned).not.toHaveProperty('token')
+    await summary({}, projectRoot, created.id)
+    expect(callerProvisioner.provision).toHaveBeenCalledOnce()
+    expect(callerProvisioner.getSummary).toHaveBeenCalledWith(secretRefId)
+
+    await update({}, projectRoot, created.id, {
+      ...input,
+      workerPermissions: [{
+        ...input.workerPermissions![0]!,
+        tools: [{ name: 'write-file', access: 'read-only', approval: 'required' }],
+      }],
+    })
+    expect(callerProvisioner.revoke).toHaveBeenCalledWith(secretRefId)
+  })
+
+  it('does not delete a Code Mode profile if caller revocation fails', async () => {
+    handlers.clear()
+    const callerProvisioner = {
+      provision: vi.fn(),
+      revoke: vi.fn().mockRejectedValue(new Error('revocation unavailable')),
+      getSummary: vi.fn(),
+    } as unknown as ToolRouterCallerProvisioner
+    registerAgentProfileHandlers(store, callerProvisioner)
+    const input: AgentProfileInput = {
+      name: 'Code profile',
+      allowedModes: ['plan', 'code'],
+      workerPermissions: [{
+        workerId: 'deepseek',
+        definitionId: 'deepseek',
+        version: '1.0.0',
+        instanceId: randomUUID(),
+        required: true,
+        requiredCapabilities: ['mcp.tools'],
+        tools: [{ name: 'read-file', access: 'read-only', approval: 'preapproved' }],
+      }],
+      toolRouterCallerSecretRefId: randomUUID(),
+    }
+    const created = await store.createProfile(projectRoot, input)
+    const remove = handlers.get('agentProfiles:delete')!
+    await expect(remove({}, projectRoot, created.id)).rejects.toThrow(/revocation unavailable/)
+    expect(await store.getProjectProfile(projectRoot, created.id)).not.toBeNull()
   })
 })
