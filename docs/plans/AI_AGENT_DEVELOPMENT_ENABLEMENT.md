@@ -5,7 +5,7 @@
 **Architecture:** [AI Agent Development Infrastructure](../architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md)
 **MCP transport proposal:** [MCPWorkers MCP Transport](../architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md)
 **First Skill draft:** [Feature-ADR](../../skills/feature-adr/SKILL.md)
-**Decisions:** [ADR-0001](../architecture/decisions/ADR-0001-devkit-agent-control-plane.md); [ADR-0002](../architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md)
+**Decisions:** [ADR-0001](../architecture/decisions/ADR-0001-devkit-agent-control-plane.md); [ADR-0002](../architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md); [ADR-0003](../architecture/decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md)
 
 ## Delivery boundary
 
@@ -27,8 +27,10 @@ The implementation should be delivered as one useful vertical slice at a time. D
 | DAI-07 | P2 | Add Semgrep as an optional Security Review profile | DAI-04 | Security checks run on an explicit target scope; findings include evidence and are not treated as automatic proof of functional correctness |
 | DAI-08 | P3 | Run a Neural Memory pilot and decide adopt/defer/remove | DAI-03, DAI-05 | Precision, stale/conflicting recall, project isolation, export/deletion and measurable time/token impact are recorded |
 | DAI-09 | P2 | Add agent/client adapters and configuration export, including remote-client compatibility analysis | DAI-02, DAI-04 | Local agent works independently; each remote client declares actual transport and capability constraints; no insecure endpoint exposure |
-| DAI-10 | P1 | Implement Aggregator MCP client and bounded tool-use loop against the accepted MCPWorkers transport | DAI-01, DAI-02 | Aggregator discovers only approved tools, validates arguments, invokes a read-only pilot, handles cancellation/timeouts, returns bounded results to model context and records traceable evidence |
-| DAI-11 | P2 | Add DevKit's unified control/status integration for Multi-AI Aggregator and MCP orchestration | DAI-02, DAI-04, DAI-10 | DevKit configures project profiles and permissions and displays real Aggregator/runtime/task state through versioned APIs without duplicating provider orchestration or Worker runtime ownership |
+| DAI-10 | P1 | Implement Aggregator Plan/Code lifecycle, Final Agent synthesis and post-synthesis Worker handoff | DAI-01, DAI-02 | Plan Mode proves zero Worker/tool calls; Code Mode proves collective analysis and Final Synthesis complete before structured handoff; bounded tool loop, cancellation, timeout and evidence correlation pass |
+| DAI-11 | P2 | Add DevKit's unified control/status integration for Multi-AI Aggregator and MCP orchestration | DAI-02, DAI-04, DAI-10 | DevKit configures profiles, modes and permissions; delivers approved Skill context; displays task/runtime state without duplicating provider orchestration or Worker ownership |
+| DAI-12 | P1 | Implement dedicated DeepSeek Worker/Bridge and provider-to-Worker association | DAI-01, DAI-02, DAI-10 | MCPWorkers-managed Worker, Desktop session isolation, request correlation, health/capability reporting, bounded cancellation and indeterminate outcomes pass E2E |
+| DAI-13 | P1 | Define approved Skill package delivery and runtime-dependent asset provisioning | DAI-02, DAI-04 | DevKit stores reviewed Skill packages; Aggregator receives approved versions; runtime assets use owning runtime; no Worker self-discovery or implicit permissions |
 
 Priorities indicate product sequence, not permission to skip dependencies or current stage gates.
 
@@ -136,3 +138,21 @@ Adopt only if it provides a measurable benefit and can be clearly subordinated t
 The Stage 5 capability is complete only when one real project can be onboarded, assigned an Agent Profile, given the correct project instructions and Skills, connected to the required MCP tools through a verified runtime, and developed through the single-agent Change-Scoped workflow with reproducible validation and traceable Git changes.
 
 The completion report must distinguish implemented, tested, and unverified behavior. It must state which MCP/Skills were actually enabled, which checks ran, which limitations remain, and how to roll back the configuration.
+
+
+### DAI-12 — DeepSeek Worker/Bridge
+
+- Implement DeepSeek as both an Aggregator model provider and a separately managed MCPWorkers Worker.
+- Keep the Bridge as an isolated Worker package/process with explicit Definition, Instance, health and capability contracts.
+- Use the authenticated user Desktop session; do not bypass authentication or extract protected credentials.
+- Enforce session isolation, request correlation and bounded cancellation.
+- A timeout must not trigger Stop/cancel unless the Bridge can prove ownership of the active generation. If correlation/ownership is lost, report indeterminate and do not interfere with another generation.
+- Do not modify existing LocalMCP or LocalMCP-Tunnel configuration or runtime.
+
+### DAI-13 — Skill delivery and runtime assets
+
+- DevKit remains the source/catalogue owner for Skill metadata, provenance, version, review and project assignment.
+- Define a versioned Skill Delivery contract from DevKit to Aggregator/Final Agent for approved instruction Skills.
+- Skills do not grant MCP, filesystem, shell, network or secret permissions.
+- Runtime-dependent assets are provisioned by their owning runtime; use MCPWorkers only where assets belong to a supported Worker/runtime package.
+- A Worker cannot browse catalogues, download arbitrary Skills or authorize dependencies itself.

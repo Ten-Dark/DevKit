@@ -1,0 +1,204 @@
+# Workspace Engineering & Optimization Plan
+
+**Status:** Approved direction; execution not yet started
+**Owner:** DevKit as the user-facing workspace/control plane; each connected project retains its own implementation and runtime ownership
+**Scope:** DevKit, MCPWorkers, Multi-AI Aggregator, development tooling and agent workflows, approved MCP/Skills integrations, and connected workspace services
+**Roadmap relationship:** Mandatory readiness phase before resuming the next planned DevKit feature (F-10 Port Inspector). This plan does not replace or reorder the existing product feature sequence.
+
+## 1. Purpose
+
+Before expanding product functionality, establish that the current development workspace and its engineering workflow are understandable, reliable, secure, maintainable and efficient enough to support further growth.
+
+The goal is not an abstract audit or a rewrite. The goal is to find and correct evidenced defects, unnecessary complexity, fragile boundaries, repetitive manual work and usability problems while preserving current behavior and user data.
+
+The phase is complete only when its exit criteria are supported by reproducible evidence. A document saying that a system is reliable is not evidence that it is reliable.
+
+## 2. Temporary delivery policy
+
+Until this phase passes its exit gate:
+
+- Pause starting new product features. Existing planned features remain in the Roadmap; F-10 is the next feature after this phase.
+- Continue necessary bug fixes, security fixes, data-loss prevention and work required to keep existing integrations operational.
+- Prefer read-only investigation first. Do not modify a repository until its current branch, working tree, active changes and ownership are understood.
+- Do not turn the review into a rewrite, broad dependency migration or tooling collection exercise.
+- Do not add a new MCP, Skill, service, index or memory system without identifying a measured gap that existing tools cannot reasonably cover.
+- Preserve user changes, untracked work, active branches, PRs and existing runtime state.
+- Existing LocalMCP and LocalMCP-Tunnel installations, configuration, profiles and live processes are explicitly out of scope for modification. Chat2Agent remains excluded from active deployment and operational acceptance unless the user explicitly changes that decision.
+- Do not infer process ownership from a port, endpoint or PID alone. Do not stop or reconfigure externally owned resources.
+- Do not run destructive Git operations, mass cleanup, force-pushes, merges or data deletion without explicit authorization.
+- Use local focused validation by default; do not initiate GitHub Actions for routine checks.
+- Use Conventional Commits and update existing source-of-truth documents rather than creating duplicate documentation.
+
+## 3. Systems in scope
+
+| System / area | Review responsibility | Boundary |
+| --- | --- | --- |
+| DevKit | Product architecture, Control Plane, UI/UX, project/service visibility, configuration, integration contracts and diagnostics | Must not absorb Worker execution or provider orchestration |
+| MCPWorkers | Worker Definitions/Instances, provisioning, Manager/Worker lifecycle, MCP runtime/transport contracts, authorization and observability | Owns Worker runtime and lifecycle |
+| Multi-AI Aggregator | Provider adapters, browser bridge, task orchestration, synthesis, cancellation, timeouts and result ownership | Owns model/provider orchestration |
+| Development infrastructure | MCP/Skills used by agents, repository context, code navigation, static analysis, tests, GitHub workflow and agent instructions | Existing LocalMCP / LocalMCP-Tunnel environment is protected |
+| Connected workspace services | Karakeep, Obsidian, GitHub and other explicitly connected systems | Respect each service's data and lifecycle ownership |
+| Human/agent workflow | Task intake, context preparation, implementation, delegation, verification, handoff and documentation | Default to one focused agent/workstream; parallelize only when useful |
+
+The review must distinguish implemented, verified, accepted, planned, proposed, deferred and external capabilities. A roadmap entry or architecture proposal is not evidence of an implemented feature.
+
+## 4. Review workstreams
+
+### W0 — Workspace baseline and inventory
+
+- Record repositories, remotes, branches, working-tree status, active PRs and in-progress changes.
+- Map project boundaries, modules, entry points, public contracts, data ownership and runtime ownership.
+- Inventory connected services, MCP servers, Skills, agent instructions, development tools and validation workflows.
+- Record how critical services are started, stopped, checked and recovered, without changing their state.
+- Identify undocumented manual steps and assumptions.
+- Produce a compact workspace/dependency map and a list of unknowns.
+
+**Output:** Workspace Baseline, with evidence and explicit exclusions.
+
+### W1 — Architecture and ownership review
+
+- Check whether responsibilities remain in the correct project and architectural plane.
+- Find duplicated orchestration, runtime, configuration, credential or state ownership.
+- Verify API boundaries, versioning, compatibility and error semantics.
+- Examine dependency direction, cycles, hidden coupling and unnecessary cross-project coordination.
+- Check whether proposed architecture is clearly separated from implemented contracts.
+
+**Output:** Evidence-backed architecture findings and proposed decisions. Use ADRs only for durable decisions with meaningful compatibility, security, lifecycle or data consequences.
+
+### W2 — Code quality and behavior-preserving simplification
+
+- Identify duplicated code, dead paths, excessive indirection, oversized modules and unclear abstractions.
+- Check error handling, type boundaries, state transitions, cancellation and cleanup.
+- Identify brittle tests, missing regression coverage and test duplication.
+- Prefer small, change-scoped refactors that reduce complexity without changing public behavior.
+- Do not refactor merely for style or replace working systems without measured benefit.
+
+**Output:** Prioritized refactoring candidates with affected modules, expected benefit, risk and regression strategy.
+
+### W3 — Developer and agent workflow
+
+- Review task intake, context selection, project instructions, agent profiles, delegation and handoff.
+- Reduce repeated repository exploration and large-context loading through concise, maintained entry points.
+- Make tool selection task-driven; avoid overlapping MCP/Skills systems.
+- Standardize the smallest useful implementation loop: inspect → plan bounded change → implement → focused verification → review/handoff → update owning docs.
+- Identify safe automation for repetitive checks, project status, diagnostics and evidence collection.
+- Keep human approval for destructive, externally visible or high-impact actions.
+
+**Output:** A practical workflow standard, automation candidates and measurable time/context/reliability baselines.
+
+### W4 — Reliability, security and performance
+
+- Verify startup, shutdown, reconnection, partial failure, timeout, cancellation, crash recovery and cleanup paths.
+- Verify that unknown outcomes are not replayed automatically and that cancellation never affects a generation/task the system cannot prove it owns.
+- Review authentication, least privilege, secret handling, filesystem/process boundaries and trust of third-party MCP/Skills.
+- Measure startup time, memory/CPU use, test duration, agent context overhead and avoidable process duplication where relevant.
+- Establish baselines before proposing performance changes.
+- Review backup, restore, migration and rollback paths wherever user data or managed resources are involved.
+
+**Output:** Reproducible reliability/security findings and measured performance opportunities.
+
+### W5 — UX and operational usability
+
+- Review implemented DevKit pages and real end-to-end user workflows, not placeholder screens.
+- Check navigation, terminology, entity hierarchy, ownership transparency, status semantics, action consequences and recovery guidance.
+- Check responsive behavior, accessibility basics, loading/empty/error states and responsiveness during long operations.
+- Evaluate whether the workspace makes it clear what is working, broken, unavailable, external, managed and safe to operate.
+- Verify common tasks from the user's perspective and record unnecessary steps or ambiguous decisions.
+
+**Output:** A prioritized UX/operational usability backlog linked to the existing UX/UI Audit where applicable.
+
+### W6 — Consolidated backlog and incremental improvements
+
+Classify findings as: Defect, Simplification, Refactoring, Architecture, Performance, Automation, Reliability, Security or Usability.
+
+Priority:
+- **P0:** data-loss risk, critical security issue or severe system breakage.
+- **P1:** major reliability, ownership, security, integration or workflow blocker.
+- **P2:** substantial simplification, maintainability, efficiency or automation improvement.
+- **P3:** minor polish or optional improvement.
+
+Every finding must include:
+1. Evidence and affected system/path.
+2. Current behavior and why it is a problem.
+3. Proposed change and expected outcome.
+4. Risk, dependencies and estimated effort.
+5. Validation and measurable acceptance criteria.
+6. Whether it changes a public contract or user-visible behavior.
+
+Implement improvements in small, independently verifiable batches. Re-check the relevant workflows after each batch.
+
+**Output:** Workspace Engineering Health Report and prioritized optimization backlog.
+
+## 5. Execution sequence
+
+1. **Baseline (read-only):** map the workspace and preserve all current work.
+2. **Architecture:** confirm ownership, contracts and dependency boundaries.
+3. **Reliability/security:** inspect high-risk lifecycle, authorization, cancellation and data paths.
+4. **Code and performance:** identify simplifications and measure meaningful bottlenecks.
+5. **Workflow and usability:** test common developer/agent and user-facing tasks.
+6. **Report and prioritize:** consolidate findings; do not create duplicate issue lists across documents.
+7. **Incremental remediation:** resolve P0/P1 findings and selected P2 items with regression evidence.
+8. **Readiness review:** run the exit-gate checks and publish the evidence summary.
+9. **Resume product roadmap:** continue with F-10 Port Inspector, then F-11 Project Inspector, followed by the remaining stages in the existing order.
+
+The baseline and review are not permission to modify every discovered system. Each change must have a clear owner, scope and authorization.
+
+## 6. Required deliverables
+
+- **Workspace Baseline:** repositories, active changes, project ownership, dependencies, services, tools and known unknowns.
+- **Architecture & Dependency Map:** actual implemented boundaries separated from target/proposed architecture.
+- **Workspace Engineering Health Report:** findings with evidence, severity, impact, risk and recommended action.
+- **Refactoring and Simplification Backlog:** behavior-preserving opportunities with regression plans.
+- **Developer/Agent Workflow Standard:** concise repeatable operating procedure and context-loading rules.
+- **Automation Backlog:** only automations that reduce measured manual effort or operational risk.
+- **Reliability & Security Evidence:** reproducible checks for critical lifecycle, authorization, cancellation and data-safety paths.
+- **Readiness Decision:** explicit pass/fail for the exit criteria below, including remaining accepted limitations.
+
+Prefer updating the existing Project Guide, Roadmap, architecture documents, UX/UI Audit and development workflow guide. This plan is the single detailed plan for this phase; do not create parallel reports for the same findings.
+
+## 7. Exit criteria — required before resuming F-10
+
+The phase is ready to close only when all applicable criteria below are evidenced:
+
+1. **Workspace visibility:** all in-scope repositories and active workstreams have an owner, current status, authoritative documentation entry point and known dependency relationships. Unknowns and protected exclusions are explicit.
+2. **No critical blockers:** no unresolved P0 or P1 finding remains in the reviewed scope. Any exception requires an explicit user decision with documented impact and mitigation.
+3. **Ownership correctness:** critical service, process, credential, data and Worker lifecycle operations have an unambiguous owner and documented authority boundary. Unknown ownership fails closed.
+4. **Critical workflow coverage:** each identified critical end-to-end workflow has a repeatable verification procedure and recorded result. Core acceptance scenarios pass on three consecutive local runs where repeatability is applicable; flaky or non-deterministic checks are tracked rather than hidden.
+5. **Failure-path behavior:** critical startup, shutdown, timeout, cancellation, partial-failure and recovery paths have tests or reproducible smoke checks appropriate to their risk. Unknown task/generation ownership must never trigger an unsafe stop or automatic replay.
+6. **Security baseline:** secrets are not exposed in ordinary config, logs, prompts or renderer state; high-risk authorization and filesystem/process boundaries have evidence; no unresolved high-severity security finding remains in scope.
+7. **Regression safety:** every behavior-changing remediation has focused tests, and every behavior-preserving refactor has relevant regression coverage. No known regression is left unexplained.
+8. **Performance baseline:** material performance claims have before/after measurements. No optimization is accepted solely on intuition; no material regression is introduced without an explicit trade-off decision.
+9. **Workflow usability:** a developer/agent can follow the documented path from task intake through context selection, implementation, verification and handoff without relying on undocumented tribal knowledge for the reviewed workflows.
+10. **Workspace usability:** common operational tasks have clear instructions and state semantics; users can distinguish managed, connected, discovered and external resources, understand failures and identify safe next actions.
+11. **Documentation integrity:** the Master Spec, Roadmap, Project Guide and owning specialist documents agree on status and ownership. Planned/proposed capabilities are not presented as implemented.
+12. **Backlog disposition:** remaining P2/P3 findings are prioritized and either scheduled, explicitly deferred or accepted with rationale. The next product feature and its entry conditions are unambiguous.
+
+Passing this gate does not mean the whole platform is defect-free or fully cross-platform. It means the reviewed workspace is sufficiently understood, controlled and evidenced to resume planned product development safely.
+
+## 8. Reporting format
+
+For each finding:
+
+| Field | Required content |
+| --- | --- |
+| ID / priority | Stable ID and P0–P3 |
+| Category | Defect, Simplification, Refactoring, Architecture, Performance, Automation, Reliability, Security or Usability |
+| Evidence | Repository, path, test, log, workflow or reproducible observation |
+| Impact | User, data, security, reliability, delivery or maintenance impact |
+| Recommendation | Smallest effective change |
+| Risk / dependencies | Compatibility, ownership, migration and cross-project implications |
+| Acceptance | Reproducible check and measurable expected result |
+| Status | Open, accepted, in progress, verified, deferred or closed |
+
+Avoid audit findings without evidence, recommendations without an owner, and remediation without a verification plan.
+
+## 9. Non-goals
+
+- Rewriting the platform or all repositories.
+- Achieving theoretical perfection or claiming zero defects.
+- Adding features to make the workspace appear more multifunctional.
+- Replacing established specialist tools without a demonstrated need.
+- Optimizing unmeasured code paths.
+- Reorganizing files or abstractions solely for aesthetic consistency.
+- Changing external or user-owned infrastructure outside an explicit approved scope.
+- Treating AI-generated review output as proof without source/test/runtime evidence.

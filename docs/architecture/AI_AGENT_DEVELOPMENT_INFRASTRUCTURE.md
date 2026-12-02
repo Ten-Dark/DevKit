@@ -2,7 +2,7 @@
 
 **Status:** Accepted product direction; implementation is planned and must follow the DevKit stage gates.
 **Scope:** Project-aware MCP and Skills management, agent profiles, durable project context, and efficient single-agent development workflows.
-**Decision records:** [ADR-0001 — DevKit Agent Development Control Plane](decisions/ADR-0001-devkit-agent-control-plane.md); [ADR-0002 — MCPWorkers-only Local MCP Runtime](decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md)
+**Decision records:** [ADR-0001 — DevKit Agent Development Control Plane](decisions/ADR-0001-devkit-agent-control-plane.md); [ADR-0002 — MCPWorkers-only Local MCP Runtime](decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md); [ADR-0003 — Multi-AI Collective Synthesis and Worker Execution Handoff](decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md)
 **Implementation backlog:** [AI Agent Development Enablement](../plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md)
 
 ## 1. Goal
@@ -263,75 +263,117 @@ The first useful implementation is accepted when:
 
 The MCPWorkers Public API and Worker Contract are authoritative for integration operations. The capability matrix is evidence about the current initial workers, not permission to assume support beyond the verified adapter contract.
 
-## 12. Multi-AI orchestration and tool-use integration
+## 12. Multi-AI orchestration and staged Worker execution
+
+The normative target workflow is accepted in [ADR-0003](decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md).
 
 ### 12.1 Ownership model
+- **DevKit — Control Plane:** user-facing workspace, projects, task mode/policy intent, Agent Profiles, MCP/Skills catalogues, provenance/review, permission intent, approved Skill delivery and sanitized status.
+- **Multi-AI Aggregator — Intelligence / Orchestration Plane:** provider/browser sessions, model dispatch, collective analysis, cross-review, Final Agent synthesis, Plan/Code lifecycle, structured execution handoff and bounded post-execution verification.
+- **MCPWorkers — Runtime / MCP Data Plane:** supported Worker package provisioning/installation, Worker Definitions/Instances, runtime configuration, process lifecycle, health, per-invocation authorization and future separately versioned MCP transport.
+- **Browser adapter:** forwards supported originating browser-chat requests/responses to Aggregator; it is not an MCP client or privileged execution service.
 
-The target ecosystem has three specialist systems:
+DevKit must not implement a second provider orchestration engine. Aggregator must not spawn/manage MCP server processes or own Worker lifecycle. MCPWorkers must not become an AI reasoning/orchestration engine or Skills catalogue.
 
-- **DevKit — Control Plane:** project Agent Profiles, user-facing configuration, approvals/policy intent, service and task visibility, and lifecycle coordination through public APIs.
-- **Multi-AI Aggregator — Intelligence / Orchestration Plane:** browser-connected provider sessions, independent model analysis, critique, synthesis, task state, and the client-side MCP tool-use loop.
-- **MCPWorkers — Runtime / MCP Data Plane:** Worker installation/configuration/process lifecycle and the separately versioned Manager-owned MCP transport.
+### 12.2 Two task modes
 
-Zen Extension remains a browser adapter. It forwards supported browser-chat requests and responses to the Aggregator; it is not an MCP client, local execution service or credential store.
+Every task explicitly selects one mode. The mode is captured in task metadata and cannot be changed by model output.
 
-This extends the existing three-plane architecture without changing the ownership boundaries. DevKit must not implement a second provider orchestration engine. Aggregator must not spawn or manage MCP server processes. MCPWorkers must not become an AI reasoning/orchestration engine.
+#### Plan Mode
+1. The request and available task context enter Aggregator.
+2. Aggregator dispatches the task to configured participating models.
+3. Models independently analyze, critique and improve the proposed solution.
+4. The Final Agent reconciles differences and synthesizes one coherent answer/plan.
+5. Aggregator returns that result to the user/originating client.
 
-### 12.2 Target request lifecycle
+Plan Mode is non-executing: no Worker handoff, MCP tool invocation or project mutation. It uses context already supplied to the task. Live read-only tool access is not implicitly granted.
 
-1. A user enters a task in a supported browser chat. The browser adapter forwards it to Aggregator.
-2. Aggregator dispatches independent analyses to the configured model set and tracks each request.
-3. Aggregator compares the analyses, obtains critique where configured, and synthesizes a bounded execution plan.
-4. Aggregator resolves the selected project's approved Agent Profile and requests only its permitted MCP capabilities.
-5. A thin Aggregator MCP client connects to the MCPWorkers-owned transport using a dedicated least-privilege client credential.
-6. MCPWorkers authenticates and authorizes each invocation against client identity, project/profile, Worker Instance, capability and tool allowlist. Manager-owned adapters forward the request to the Worker.
-7. Aggregator validates tool arguments against the advertised schema, applies approval policy, invokes the tool and bounds/sanitizes returned content before adding it to model context.
-8. Aggregator may ask models to critique the evidence or select a bounded next step. It must enforce iteration, time, concurrency and context budgets.
-9. Aggregator returns a consolidated result, executed-tool summary and verification evidence to the originating chat.
+#### Code Mode
+1. The request and Code Mode policy enter Aggregator.
+2. The same collective model analysis, critique and improvement phase runs first.
+3. The Final Agent synthesizes the authoritative solution and creates a structured execution brief containing objective, scope, implementation steps, constraints, acceptance criteria, project/profile identity and required capabilities.
+4. Only after synthesis completes, Aggregator routes the brief to the Worker associated with the selected execution agent/provider and approved Agent Profile.
+5. The Worker executes through assigned MCP capabilities and approved Skills. It cannot discover tools, install packages or expand its own permissions.
+6. Tool results, changes, errors and validation evidence return to Aggregator. The Final Agent performs bounded verification/review and may request policy-permitted follow-up execution.
+7. Aggregator returns one consolidated final report to the originating client/user.
 
-The browser chat is an entry point, not the trusted tool runtime. Browser content, model output and tool output are untrusted data. The Aggregator must not execute arbitrary text as a command. Tool requests must be structured, schema-validated and authorized independently by MCPWorkers.
+The Final Agent is a logical orchestration role, not necessarily a fourth model. It may be assigned to one participating model session. Synthesis/handoff and Worker tool execution are separate responsibilities.
 
-### 12.3 Three-model reasoning policy
+### 12.3 Strict phase and permission gates
+- No participating model can invoke a Worker or mutate the project during collective analysis or before Final Synthesis.
+- The structured Final Agent execution brief is the only entry point into Code Mode execution.
+- Plan Mode cannot be upgraded by a model. A user must explicitly select Code Mode.
+- Code Mode is not unrestricted execution. Aggregator resolves the project Agent Profile and selected Worker before handoff.
+- Worker routing is explicit and provider/profile-aware. If the matching Worker or transport is unavailable, fail closed; do not silently substitute a different Worker.
+- Workers and the MCP transport independently enforce authorization. System prompts and model-generated plans are not security boundaries.
+- Mutating, destructive and high-impact operations require explicit approval or a narrowly scoped, preconfigured policy.
+- Cancellation, timeouts, request correlation, concurrency/iteration budgets, bounded outputs and honest indeterminate-result reporting apply end-to-end.
+- Unknown tool outcomes are not automatically replayed.
 
-The initial workflow may use three configured models with differentiated roles (independent proposal, critical review and alternative/risk analysis), followed by synthesis. This is a task policy, not a requirement that every task always consumes exactly three model calls. The orchestrator should support configurable participation, bounded retries and explicit fallback behavior. Model agreement is not proof of correctness; deterministic checks and tool evidence remain authoritative.
+### 12.4 Agent Profiles and Worker assignment
 
-### 12.4 Browser-provider compatibility
+Project Agent Profiles declare non-secret identifiers and constraints: task mode defaults/policy; participating model/provider roles and Final Agent policy; execution agent/provider and compatible Worker IDs; required/optional MCP server IDs, versions and capabilities; approved Skill IDs/versions; project/client targets; tool allowlists; approval requirements; and logical secret references only.
 
-Do not assume that a web-chat provider supports native MCP or arbitrary structured tool calls. For providers without a supported native tool interface, a controlled adapter/tool-use loop is required. The adapter must preserve the browser session boundary and must not expose MCPWorkers credentials or unrestricted local execution to extension code. Each provider adapter must declare its tested capabilities and limitations.
+Profiles do not contain resolved credentials, runtime PIDs, private tokens or host-specific secret values. A Worker receives only capabilities assigned to the current task/profile. A missing or incompatible Worker/capability is a validation error, not permission to fall back to a broader runtime.
 
-DeepSeek Free Chat is an initial candidate for validation, not a guaranteed native MCP host. The acceptance test must prove that the browser adapter can reliably carry a tool request and its result through Aggregator without corrupting the model conversation or silently claiming a tool executed when it did not.
+### 12.5 MCP catalogue and package provisioning ownership
 
-### 12.5 DevKit as the unified control surface
+DevKit owns MCP catalogue metadata, canonical source identity, publisher/provenance, version/compatibility information, review/trust state, project assignment and approval intent.
 
-DevKit is the intended user-facing place to configure and observe the ecosystem. It should consume supported Aggregator and MCPWorkers interfaces for provider/connector status, project profile selection, permissions, service health and task/execution status. Aggregator retains ownership of provider sessions, model orchestration and its own application window; MCPWorkers retains Worker runtime ownership. DevKit must not duplicate their internal registries or mutate their private files.
+For the new local Worker path, a supported MCP server package is acquired and installed by MCPWorkers into its own managed runtime only after explicit approval and only when a compatible Worker Definition/adapter exists. DevKit must not download packages into MCPWorkers directories, edit its Registry/configuration or launch unmanaged local MCP processes as a fallback.
 
-The current DevKit → Multi-AI Aggregator integration is launch-oriented. A richer control/task integration is planned and requires a versioned, least-privilege contract. Until that exists, do not claim that DevKit centrally manages Aggregator providers, tasks or MCP calls.
+This requires a separately versioned, authenticated, least-privilege MCPWorkers package-provisioning contract. Current Public API v1 is a Worker control API; it does not expose generic package installation or MCP tool transport. A catalogue entry is not automatically installable as a Worker.
 
-### 12.6 Current implementation gap
+Existing Stage 2 direct MCP connection support is not silently removed. Existing LocalMCP and LocalMCP-Tunnel installations and user-linked configurations remain untouched and outside this new integration path.
 
-The inspected Aggregator implementation already supports browser connector sessions, parallel model batch dispatch, task tracking, cancellation and a separate synthesis operation. The inspected paths do not yet establish an automatic plan → MCP discovery → tool invocation → result feedback → verification loop. The current MCPWorkers Public API v1 manages Worker state and lifecycle but does not expose generic MCP tool transport. These are separate missing capabilities and must be implemented in their owning projects.
+### 12.6 Skills catalogue and delivery ownership
 
-### 12.7 Security and reliability requirements
+Skills are not MCP servers and are never installed as MCP servers.
+- DevKit owns the Skills Library: catalogue metadata, canonical source/provenance, versions, reviewed Skill package contents in its managed storage, project assignment and activation intent. Download/update occurs in DevKit only after explicit approval.
+- Skill instructions are attached to the Final Agent/execution-agent context; they are not installed as MCP servers or interpreted as MCP tools.
+- Approved instruction Skills are delivered by DevKit to Aggregator/Final Agent context through a documented Skill Delivery contract.
+- Skills provide instructions/workflows; they do not grant filesystem, shell, network, secret or MCP permissions.
+- Runtime-dependent assets or executable dependencies are separately reviewed and provisioned by the runtime that owns their execution. MCPWorkers owns them only when part of a supported Worker/runtime package.
+- A Worker must not browse catalogues, fetch arbitrary Skills or self-authorize dependencies.
+- If the target agent/runtime cannot enforce a Skill-related restriction, disclose the limitation and do not claim sandboxing.
 
-- Use a dedicated Aggregator client identity and scoped token; never provide the Manager root token.
-- Authorize every MCP call on the MCPWorkers side, regardless of Aggregator-side checks.
-- Restrict tools by project profile, Worker Instance, capability and per-tool allowlist.
-- Require explicit user approval for mutating, destructive or high-impact operations unless a narrowly scoped policy has been explicitly configured.
-- Bound model rounds, tool calls, output sizes, execution time, concurrency and context growth.
-- Support cancellation across the browser adapter, Aggregator task, MCP transport and Worker where possible; report unconfirmed cancellation honestly.
-- Never replay a tool call whose outcome is unknown.
-- Keep secrets out of browser storage, renderer state, prompts, project manifests, logs and tool results.
-- Treat tool output as untrusted content; sanitize and label it before model reuse.
-- Record traceable task IDs, tool-call IDs, authorization outcomes and sanitized execution evidence.
+### 12.7 DeepSeek Worker
 
-### 12.8 Delivery sequence
+DeepSeek has two distinct integrations:
+- **AI provider integration:** DeepSeek participates as one of the configured model brains in Aggregator collective analysis and synthesis.
+- **DeepSeek Worker:** a dedicated MCPWorkers-managed Worker/Bridge that provides the selected DeepSeek execution agent with approved tool capabilities through the supported MCP transport.
 
-1. Specify and accept the MCPWorkers transport and authorization contract.
-2. Implement and test a narrow read-only CodeGraph transport pilot.
-3. Implement the Aggregator MCP client/tool dispatcher against that contract.
-4. Validate one browser provider end-to-end (DeepSeek Free Chat is the first candidate), including structured request/response continuity and cancellation.
-5. Add bounded multi-model planning, critique, synthesis and post-execution review.
-6. Add DevKit's unified configuration/status/task integration through supported APIs.
-7. Expand tool profiles only after the pilot demonstrates security, reliability and measurable value.
+The Worker is a separately managed execution resource, not merely a provider adapter label and not a second orchestrator. It owns its Bridge process/session integration and reports health/capabilities through MCPWorkers. It must not modify LocalMCP or LocalMCP-Tunnel.
 
-This is planned Stage 5 Developer Workflow capability. Documentation and isolated prototypes do not constitute product acceptance.
+The Bridge must preserve session isolation and request correlation. A timeout must not trigger Stop/cancel unless the Bridge can prove ownership of the active generation. If correlation or ownership is lost, report an indeterminate result and do not interfere with a potentially unrelated generation.
+
+### 12.8 Security and reliability
+- Aggregator uses a dedicated least-privilege client identity, never the MCPWorkers Manager root token.
+- MCPWorkers authorizes every invocation independently using client identity, project/profile, task mode, Worker Instance, capability and tool allowlist.
+- Tool arguments are schema-validated; outputs are bounded, sanitized and treated as untrusted model context.
+- Browser extension code never receives privileged credentials or unrestricted local execution.
+- Secrets are resolved only through approved secret-provider/runtime boundaries; raw values never enter prompts, Skill content, renderer state, project manifests or logs.
+- Cancellation, timeouts, concurrency limits, iteration budgets, request correlation and cleanup are end-to-end requirements.
+- Unknown execution outcomes are not automatically replayed.
+- Record traceable task IDs, model request IDs, handoff IDs, tool-call IDs, authorization outcomes and sanitized execution evidence.
+- Preserve all existing LocalMCP / LocalMCP-Tunnel user tooling and configuration.
+
+### 12.9 Current implementation gap
+
+The inspected Aggregator implementation supports browser connector sessions, parallel model batch dispatch, task tracking, cancellation and a separate synthesis operation. This does not yet establish the complete Plan/Code mode lifecycle, Final Agent structured handoff or automatic Worker execution.
+
+MCPWorkers Public API v1 manages Worker state and lifecycle; it does not expose generic MCP tool transport or the package-provisioning contract described above. DevKit's current Aggregator integration remains launch-oriented. Do not describe the catalogue/Skills path as an implemented delivery path to Aggregator/Workers until contracts and E2E checks exist.
+
+### 12.10 Delivery sequence
+1. Version and test Aggregator task-mode, collective-analysis, Final Agent synthesis and structured Code Mode handoff contracts.
+2. Define project Agent Profile fields for modes, provider-to-Worker mapping, MCP capabilities, Skills and approvals.
+3. Accept MCPWorkers package-provisioning and MCP transport contracts, including authorization, cancellation, session cleanup and bounded output.
+4. Define DevKit ↔ Aggregator contracts for profile/configuration and approved Skill delivery.
+5. Implement a read-only Worker transport pilot and Aggregator client.
+6. Implement Plan Mode and prove that it never invokes Workers/tools or mutates a project.
+7. Implement Code Mode and prove Worker invocation cannot occur before Final Synthesis.
+8. Add the DeepSeek provider-to-Worker Bridge pilot with session isolation, correlation and truthful indeterminate outcomes.
+9. Add bounded post-execution review, final reporting and DevKit task/runtime visibility through supported APIs.
+10. Expand profiles and capabilities only after end-to-end security, reliability and rollback acceptance.
+
+This is planned Stage 5 Developer Workflow capability. The accepted target architecture does not imply implementation acceptance.

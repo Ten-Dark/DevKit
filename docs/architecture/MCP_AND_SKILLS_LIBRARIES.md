@@ -84,9 +84,15 @@ Do not build a universal marketplace framework before the first two concrete sou
 ## 5. Relationship to Runtime and MCPWorkers
 
 - DevKit Runtime owns the lifecycle of DevKit-managed local components, including the MCPWorkers Manager process.
-- MCPWorkers owns Worker Definitions/Instances, their installation/configuration and worker process lifecycle.
-- MCP Library owns saved MCP connection metadata and connection lifecycle for MCP servers configured directly in DevKit.
-- Skills Library owns Skill catalogue metadata, installed Skill packages and activation state.
+- DevKit owns MCP catalogue metadata, source/provenance, version/compatibility, review/trust state, project assignment and approval intent.
+- MCPWorkers owns Worker Definitions/Instances, supported Worker package acquisition/installation, runtime configuration and Worker process lifecycle.
+- For the new local Worker path, an approved MCP server package is provisioned by MCPWorkers into its own managed runtime only when a compatible Worker Definition/adapter exists. DevKit must not download packages into MCPWorkers directories or mutate its Registry/configuration.
+- MCPWorkers package provisioning requires a separately versioned, authenticated and least-privilege contract. Current Public API v1 does not expose generic package installation or MCP tool transport. A catalogue listing does not prove that a server is installable as a Worker.
+- MCP Library retains saved metadata and the existing Stage 2 direct-connection path. Existing direct connections are not silently migrated to MCPWorkers.
+- DevKit owns the Skills Library, including catalogue metadata, package source/provenance, approved package contents in DevKit-managed storage, versions, review state, project assignment and activation intent. Download/update occurs only after explicit approval.
+- Approved instruction Skills are delivered to Aggregator/Final Agent context through a future documented Skill Delivery contract. Skills are not installed as MCP servers and do not grant tool permissions.
+- Runtime-dependent Skill assets/dependencies are separately reviewed and provisioned by the runtime that owns their execution; MCPWorkers owns them only when part of a supported Worker/runtime package.
+- A Worker must not browse catalogues, download arbitrary MCP servers/Skills or self-authorize dependencies.
 - Starting MCPWorkers Manager does not automatically start Worker Instances.
 - Installing/enabling a Skill does not automatically install or authorize its MCP dependencies.
 

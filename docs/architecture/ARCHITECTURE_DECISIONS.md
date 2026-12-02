@@ -283,9 +283,9 @@ DevKit is the user's single workspace entry point. Requiring a separate manual M
 
 MCP servers expose protocol capabilities and have transport/process concerns. Skills provide instructions or agent capability packages and have separate installation, activation and trust concerns. Combining them would blur ownership and permissions.
 
-## Proposed decisions
+## Accepted cross-project target decisions
 
-- [ADR-0003 — Multi-AI Orchestration and MCP Tool Routing Ownership](decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md) — proposed ownership split between DevKit, Multi-AI Aggregator, MCPWorkers and the browser adapter. Not accepted until the transport, client and end-to-end acceptance conditions in the ADR are met.
+- [ADR-0003 — Multi-AI Collective Synthesis and Worker Execution Handoff](decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md) — accepted DevKit target workflow: Plan/Code modes, collective synthesis before every Code Mode Worker handoff, and explicit DevKit / Aggregator / MCPWorkers / Skills ownership. Cross-project APIs and end-to-end implementation remain pending.
 
 ## Decision review policy
 
