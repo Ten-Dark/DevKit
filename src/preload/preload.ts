@@ -19,6 +19,7 @@ import type { SecretProviderEntry } from '../main/secrets/secret-provider.js'
 import type { McpWorkersManagerRuntimeState } from '../main/integrations/mcpworkers-manager-runtime.js'
 import type { KarakeepSourceSummary, StorageEntryMetadata, StorageFileContent, StorageListing, StorageSearchResult, StorageSourceSummary } from '../shared/storage.js'
 import type { AgentProfile, AgentProfileInput } from '../shared/agent-profile.js'
+import type { ToolRouterCallerSecretSummary } from '../shared/tool-router.js'
 
 
 contextBridge.exposeInMainWorld('api', {
@@ -172,6 +173,12 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('agentProfiles:update', projectRoot, profileId, input),
     delete: (projectRoot: string, profileId: string): Promise<boolean> =>
       ipcRenderer.invoke('agentProfiles:delete', projectRoot, profileId),
+    provisionToolRouterCaller: (projectRoot: string, profileId: string): Promise<ToolRouterCallerSecretSummary> =>
+      ipcRenderer.invoke('agentProfiles:provisionToolRouterCaller', projectRoot, profileId),
+    revokeToolRouterCaller: (projectRoot: string, profileId: string): Promise<boolean> =>
+      ipcRenderer.invoke('agentProfiles:revokeToolRouterCaller', projectRoot, profileId),
+    getToolRouterCallerSummary: (projectRoot: string, profileId: string): Promise<ToolRouterCallerSecretSummary | null> =>
+      ipcRenderer.invoke('agentProfiles:getToolRouterCallerSummary', projectRoot, profileId),
   },
 
 })
@@ -221,6 +228,9 @@ declare global {
         create: (projectRoot: string, input: AgentProfileInput) => Promise<AgentProfile>
         update: (projectRoot: string, profileId: string, input: AgentProfileInput) => Promise<AgentProfile>
         delete: (projectRoot: string, profileId: string) => Promise<boolean>
+        provisionToolRouterCaller: (projectRoot: string, profileId: string) => Promise<ToolRouterCallerSecretSummary>
+        revokeToolRouterCaller: (projectRoot: string, profileId: string) => Promise<boolean>
+        getToolRouterCallerSummary: (projectRoot: string, profileId: string) => Promise<ToolRouterCallerSecretSummary | null>
       }
 
       updater: {

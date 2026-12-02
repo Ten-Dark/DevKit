@@ -17,6 +17,8 @@ import { RuntimeCore } from './core/runtime-core.js'
 import { registerRuntimeHandlers } from './core/runtime-ipc.js'
 import { AgentProfileStore } from './agent-profile-store.js'
 import { registerAgentProfileHandlers } from './agent-profile-ipc.js'
+import { ToolRouterCallerSecretStore } from './security/tool-router-caller-secret-store.js'
+import { ToolRouterCallerCli, ToolRouterCallerProvisioner } from './integrations/tool-router-caller-provisioner.js'
 import { McpHubManager } from './mcp/mcp-hub.js'
 
 import { WindowsProcessControlProvider } from './core/windows-process-control-provider.js'
@@ -92,7 +94,6 @@ if (!hasSingleInstanceLock) {
     try {
       await bootstrapWorkspace()
       const agentProfileStore = new AgentProfileStore(path.join(resolveWorkspacePaths().config, 'agent-profiles.json'))
-      registerAgentProfileHandlers(agentProfileStore)
       await migrateLegacySettings()
       const runtime = new RuntimeCore()
       await runtime.initialize()
@@ -145,6 +146,20 @@ if (!hasSingleInstanceLock) {
             path.join(app.getPath('home'), 'Projects', 'MCPWorkers', '.mcpworkers'),
           ].filter((candidate): candidate is string => Boolean(candidate))
       await mcpWorkersManagerConfig.initialize(managerDataRootCandidates)
+      const toolRouterCallerSecrets = new ToolRouterCallerSecretStore(
+        path.join(app.getPath('userData'), 'tool-router-caller-secrets.json'),
+      )
+      const toolRouterCallerEntryPath = app.isPackaged
+        ? path.join(process.resourcesPath, 'mcpworkers-tool-router', 'main.js')
+        : path.join(app.getAppPath(), 'dist-electron', 'mcpworkers-tool-router', 'main.js')
+      const toolRouterCallerProvisioner = new ToolRouterCallerProvisioner(
+        new ToolRouterCallerCli({
+          entryPath: toolRouterCallerEntryPath,
+          getDataRoot: () => mcpWorkersManagerConfig?.getDataRoot() ?? null,
+        }),
+        toolRouterCallerSecrets,
+      )
+      registerAgentProfileHandlers(agentProfileStore, toolRouterCallerProvisioner)
       mcpWorkersManagerRuntime = new McpWorkersManagerRuntime({
         processManager: runtime.processManager,
         client: mcpWorkersClient,
