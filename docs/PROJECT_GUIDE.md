@@ -2,7 +2,7 @@
 
 **Status:** Maintained navigation and project-context index
 
-**Last reviewed:** 2026-12-01
+**Last reviewed:** 2026-12-02
 
 **Audience:** Future AI agents, developers, reviewers and maintainers
 
@@ -15,7 +15,7 @@
 For a normal task, use this sequence:
 
 1. Read this guide.
-2. Read [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.4.md) for cross-project invariants.
+2. Read [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.5.md) for cross-project invariants.
 3. Read the one specialist document linked from the relevant section below.
 4. Inspect the specific implementation entry points and tests named in this guide.
 5. Check the current Git diff/status before editing; preserve unrelated user changes.
@@ -54,7 +54,7 @@ The status below is based on the implementation paths and contracts inspected du
 
 **Stage 2 Unified Workspace:** technically accepted and integrated into `main` for Windows 11 x64. See [Stage 2 acceptance record](architecture/STAGE_2_UNIFIED_WORKSPACE.md).
 
-**Stage 3 Developer Utilities:** F-09 Color Converter & Palette is implemented and locally verified on the active feature branch; [PR #24 is open](https://github.com/Ten-Dark/DevKit/pull/24). F-10 Port Inspector and F-11 Project Inspector remain planned. See the [F-09 feature specification](features/F-09-color-converter.md) and [Roadmap](ROADMAP.md).
+**Stage 3 Developer Utilities:** F-09 Color Converter & Palette is merged into `main` (2026-12-01, b6fb706). F-10 Port Inspector and F-11 Project Inspector remain planned. Product feature delivery is temporarily paused until the [Workspace Engineering & Optimization readiness phase](plans/WORKSPACE_ENGINEERING_OPTIMIZATION.md) passes; F-10 remains next. See the [F-09 feature specification](features/F-09-color-converter.md) and [Roadmap](ROADMAP.md).
 
 Relevant implementation areas:
 
@@ -116,7 +116,7 @@ Use the owning document; avoid copying its detailed content into this guide.
 
 | Question | Read this source |
 |---|---|
-| What is DevKit and what are its cross-project invariants? | [Master Specification](DEVKIT_MASTER_SPEC_v1.2.4.md) |
+| What is DevKit and what are its cross-project invariants? | [Master Specification](DEVKIT_MASTER_SPEC_v1.2.5.md) |
 | What should the product become and how should it look/behave? | [Product Vision](PRODUCT_VISION.md) |
 | What is implemented, next and deferred? | [Roadmap](ROADMAP.md) |
 | What are the platform layers and ownership boundaries? | [Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md) |
@@ -126,6 +126,7 @@ Use the owning document; avoid copying its detailed content into this guide.
 | What are the MCP/Skills catalogue and trust rules? | [MCP & Skills Libraries](architecture/MCP_AND_SKILLS_LIBRARIES.md) |
 | What are the AI-agent architecture and Agent Profile rules? | [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) |
 | What are the sequenced implementation work packages? | [AI Agent Development Enablement](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md) |
+| What is the workspace-wide engineering review and readiness gate? | [Workspace Engineering & Optimization Plan](plans/WORKSPACE_ENGINEERING_OPTIMIZATION.md) |
 | What is the current Stage 2 evidence? | [Stage 2 record](architecture/STAGE_2_UNIFIED_WORKSPACE.md) |
 | What is the current UX/UI audit and redesign backlog? | [UX/UI Audit & Redesign](UX_UI_AUDIT.md) |
 | How do I run local diagnostics and verification from a terminal? | [DevKit CLI](tools/DEVKIT_CLI.md) |
@@ -139,7 +140,7 @@ For MCPWorkers implementation details, use the authoritative documents in the MC
 ### Implemented / verified within stated scope
 
 - DevKit Stage 0 and Stage 1 foundation.
-- F-09 Color Converter & Palette MVP: locally verified; [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24).
+- F-09 Color Converter & Palette MVP: merged into main on 2026-12-01 (b6fb706).
 - DevKit Stage 2 Unified Workspace acceptance on Windows 11 x64.
 - DevKit MCP Hub connection lifecycle and tool discovery for its existing connection feature.
 - DevKit authenticated integration with MCPWorkers Public API v1 for Manager/Worker control-plane operations.
@@ -148,6 +149,7 @@ For MCPWorkers implementation details, use the authoritative documents in the MC
 
 ### In progress — architecture, UX and documentation workstreams
 
+- Workspace Engineering & Optimization phase approved; read-only baseline and evidence-backed review are the next activity. Product feature delivery remains paused until its exit criteria pass. See the [optimization plan](plans/WORKSPACE_ENGINEERING_OPTIMIZATION.md).
 - UX/UI audit and incremental redesign of implemented pages; the first Application Shell and Services Hub slice is implemented, while full-page visual and packaged-app verification remains outstanding.
 - Aligning DevKit, MCPWorkers and Multi-AI Aggregator responsibilities.
 - Specifying the MCPWorkers-owned MCP data plane without duplicating an MCP runtime in DevKit or Aggregator.

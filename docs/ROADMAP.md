@@ -14,6 +14,7 @@ The roadmap is intentionally MVP-first and organized into substantial, logically
 - Preserve existing DevKit workflows and security boundaries during the transition.
 - Address critical security, data-loss, contract-breaking and integration-blocking defects immediately.
 - Do not run repetitive full-repository audits after every small task.
+- Before resuming product feature delivery, complete the mandatory [Workspace Engineering & Optimization phase](plans/WORKSPACE_ENGINEERING_OPTIMIZATION.md) and pass its evidence-based exit gate.
 
 ## Major delivery stages
 
@@ -22,10 +23,20 @@ The roadmap is intentionally MVP-first and organized into substantial, logically
 | 0 | [Architecture Foundation](architecture/STAGE_0_FOUNDATION.md) | Verified baseline, architecture decisions, migration strategy and Stage 1 acceptance criteria | Complete |
 | 1 | [DevKit Runtime](architecture/STAGE_1_RUNTIME.md) | Managed workspace paths, runtime/process lifecycle, configuration, service registry and structured logs | MVP accepted on Windows 11 x64; integrated into main |
 | 2 | [Unified Workspace](architecture/STAGE_2_UNIFIED_WORKSPACE.md) | Dashboard, unified Services Hub, MCP Library, OS secret-protection boundary, read-only Storage foundations, and MCPWorkers management integration | Implementation, technical acceptance and final audit complete on Windows 11 x64: authenticated MCPWorkers API v1, scoped KeePassXC token, Definition/Instance discovery, owned/external Manager lifecycle, NSIS-installed existing-data-root workflow, Karakeep connection-only credential resolution, and retirement of direct LocalMCP/Tunnel lifecycle controls are verified. Integrated into `main` on 2026-11-28 via fast-forward; all Stage 2 delivery gates are closed. See Stage 2 acceptance record. |
-| 3 | Developer Utilities MVPs | F-09 Color Converter & Palette → F-10 Port Inspector → F-11 Project Inspector, each as a complete focused vertical slice | In progress; F-09 MVP implemented and locally verified on Windows 11 x64, [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24); F-10 is next |
+| 3 | Developer Utilities MVPs | F-09 Color Converter & Palette → F-10 Port Inspector → F-11 Project Inspector, each as a complete focused vertical slice | Paused by decision; F-09 merged into main on 2026-12-01 (b6fb706). F-10 resumes after the Workspace Engineering & Optimization readiness gate passes |
 | 4 | Platform Inspector MVP | Service monitoring, deterministic validation, evidence-based reports, repeat inspection and update-readiness analysis | Planned; distinct from F-11 Project Inspector |
 | 5 | Developer Workflow | Projects, tasks, workflow engine, agent/Git/build/release integrations and team foundations | Planned |
 | 6 | Distribution & Independence | Portable packaging, backup/restore, migration, update/rollback and safe Complete Purge | Planned |
+
+## Mandatory readiness phase — Engineering & Workspace Optimization
+
+**Status:** Approved direction; execution not yet started.
+
+New product feature work is temporarily paused while the existing workspace and engineering workflow are reviewed and strengthened. This is a readiness phase across DevKit, MCPWorkers, Multi-AI Aggregator, approved development tooling/MCP/Skills, connected workspace services and human/agent workflows. It is not a new product feature stage, a replacement roadmap or authorization for a broad rewrite.
+
+The review proceeds from a read-only baseline into architecture/ownership, code quality and simplification, workflow automation, reliability/security/performance, and operational UX. Findings must be evidence-backed, prioritized P0–P3 and remediated incrementally with behavior-preserving regression checks where applicable. Existing planned features remain in their current order; **F-10 Port Inspector is the next product feature after the readiness gate passes**, followed by F-11 and the remaining roadmap stages.
+
+The single detailed plan, protected boundaries, deliverables and measurable exit criteria are maintained in [Workspace Engineering & Optimization Plan](plans/WORKSPACE_ENGINEERING_OPTIMIZATION.md). Do not duplicate its backlog in this roadmap; this roadmap records sequencing and status.
 
 ### Stage 0 — Architecture Foundation
 
@@ -53,7 +64,7 @@ Deliver the workspace UI and real integrations incrementally: unified Services H
 
 ### Stage 3 — Developer Utilities MVPs (F-09 → F-11)
 
-Deliver three independent, focused utilities in this exact order, after Stage 2 is accepted. F-09 is implemented and locally verified; [PR #24](https://github.com/Ten-Dark/DevKit/pull/24) is open:
+Deliver three independent, focused utilities in this exact order, after the Engineering & Workspace Optimization readiness phase passes. F-09 is implemented and merged into main on 2026-12-01 (b6fb706):
 
 1. **F-09 — Color Converter & Palette:** HEX/RGB/HSL conversion, synchronized values, copy actions, palette swatches and common color harmonies. Accessibility/contrast enhancements follow the core workflow.
 2. **F-10 — Port Inspector:** read-only local listening-port diagnostics with process/protocol/address metadata where OS permissions allow. No process termination or firewall/network changes in the MVP.
@@ -79,7 +90,7 @@ These three feature specifications are the complete Stage 3 utility sequence. F-
 
 | Feature | Direction | Status |
 | --- | --- | --- |
-| [F-09 — Color Converter & Palette](features/F-09-color-converter.md) | HEX/RGB/HSL conversion, native picker, copy actions and analogous/complementary palette | Implemented; local acceptance passed, [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24) |
+| [F-09 — Color Converter & Palette](features/F-09-color-converter.md) | HEX/RGB/HSL conversion, native picker, copy actions and analogous/complementary palette | Implemented; local acceptance passed and merged into main on 2026-12-01 (b6fb706) |
 | [F-10 — Port Inspector](features/F-10-port-inspector.md) | Read-only local listening-port diagnostics; later feed observations into Services/Inspector | Planned |
 | [F-11 — Project Inspector](features/F-11-project-inspector.md) | Safe Project Overview, Architecture Map and Markdown AI Context Pack; later dependency/configuration/quality analysis | Planned |
 
@@ -91,7 +102,7 @@ Skills Library is a planned post-Stage-2 vertical slice, not a Stage 2 acceptanc
 
 ## Entry condition
 
-Stage 0 architecture and Stage 1 Runtime MVP are integrated into `main`. Stage 1 acceptance evidence is recorded in [STAGE_1_RUNTIME.md](architecture/STAGE_1_RUNTIME.md); broader Windows production-readiness gates remain open. Stage 2 implementation, technical acceptance and final audit were completed on `feat/unified-workspace-mvp` and integrated into `main` on 2026-11-28 via fast-forward after explicit user authorization. Do not imply that planned platform capabilities are implemented before their acceptance checks pass.
+Stage 0 architecture and Stage 1 Runtime MVP are integrated into `main`. Stage 2 implementation, technical acceptance and final audit were completed on `feat/unified-workspace-mvp` and integrated into `main` on 2026-11-28 via fast-forward after explicit user authorization. Stage 3 product feature delivery is temporarily paused until the [Workspace Engineering & Optimization phase](plans/WORKSPACE_ENGINEERING_OPTIMIZATION.md) passes its documented exit gate; F-10 remains next. Do not imply that planned platform capabilities are implemented before their acceptance checks pass.
 
 ## Stage lifecycle and acceptance
 

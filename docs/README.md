@@ -6,7 +6,7 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 - [Project Guide](PROJECT_GUIDE.md) — first stop for agents: project map, implementation entry points, status board, documentation navigation and exploration rules.
 
-- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.4.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
+- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.5.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
 - [Product Vision](PRODUCT_VISION.md) — product definition, goals, non-goals, principles and UX direction.
 - [UX/UI Audit & Redesign](UX_UI_AUDIT.md) — current implemented-page inventory, confirmed findings, accepted first-slice changes and prioritized remaining backlog.
 - [Roadmap](ROADMAP.md) — delivery stages, priorities, status and stage-entry conditions.
@@ -15,7 +15,7 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 - [Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md) — current platform layers, workspace ownership, lifecycle, security and portability boundaries.
 - [Architecture Decisions](architecture/ARCHITECTURE_DECISIONS.md) — accepted baseline decisions and their rationale.
-- [Formal ADRs](architecture/decisions/) — accepted AI-agent/control-plane and MCPWorkers runtime decisions, plus the proposed multi-AI orchestration ownership decision (ADR-0003).
+- [Formal ADRs](architecture/decisions/) — accepted AI-agent/control-plane, MCPWorkers runtime and multi-AI collective-synthesis/Worker-handoff decisions (ADR-0001–0003).
 - [Service Intelligence](architecture/SERVICE_INTELLIGENCE.md) — service states, health/readiness, dependencies and orchestration.
 - [MCP & Skills Libraries](architecture/MCP_AND_SKILLS_LIBRARIES.md) — catalogue discovery, provenance, trust and activation boundaries.
 - [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) — Control Plane / Runtime Plane / Consumer Plane contracts and project Agent Profiles.
@@ -30,10 +30,11 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 ## Feature specifications and plans
 
-- [F-09 — Color Converter & Palette](features/F-09-color-converter.md) — MVP implemented and locally verified; [PR #24 open](https://github.com/Ten-Dark/DevKit/pull/24).
+- [F-09 — Color Converter & Palette](features/F-09-color-converter.md) — MVP merged into main on 2026-12-01 (b6fb706).
 - [F-10 — Port Inspector](features/F-10-port-inspector.md) — planned read-only local port diagnostics.
 - [F-11 — Project Inspector](features/F-11-project-inspector.md) — planned safe project overview and Markdown AI Context Pack.
 - [AI Agent Development Enablement](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md) — sequenced implementation work packages and definition of done.
+- [Workspace Engineering & Optimization](plans/WORKSPACE_ENGINEERING_OPTIMIZATION.md) — mandatory readiness phase for workspace architecture, reliability, security, performance, workflow and usability before resuming product feature delivery.
 
 ## Operational guides
 
