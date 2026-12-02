@@ -101,6 +101,7 @@ test.describe('Packaged Electron E2E', () => {
 
       await window.getByRole('button', { name: 'Services', exact: true }).click()
       await expect(window.getByRole('heading', { name: 'Services', exact: true })).toBeVisible()
+      await expect(window.getByText('Worker package provisioning', { exact: true })).toBeVisible()
       await window.getByRole('button', { name: 'Connect / Launch Manager' }).click()
       await expect(window.getByRole('button', { name: 'Connect / Launch Manager' })).toBeEnabled({ timeout: 45_000 })
       const runtimeStatus = await window.evaluate(() => window.api.mcpWorkers.getManagerRuntimeStatus())

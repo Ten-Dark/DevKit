@@ -68,9 +68,11 @@ export function registerLocalIntegrationHandlers(
 export interface McpWorkersHandlerOptions {
   promptForPassword?: () => Promise<string>;
   credentialClient: McpWorkersClient;
+  provisioningClient?: McpWorkersClient;
   managerRuntime?: McpWorkersManagerRuntime;
   managerConfig?: McpWorkersManagerRuntimeConfigStore;
 }
+
 
 export function registerMcpWorkersHandlers(
   client: McpWorkersClient,
@@ -148,6 +150,77 @@ export function registerMcpWorkersHandlers(
     return credentialClient.unlock(password)
   })
   registerTrustedRuntimeIpcHandler('mcpworkers:disconnectCredentialClient', async () => credentialClient.disconnect())
+
+  if (options.provisioningClient) {
+    const provisioningClient = options.provisioningClient
+    registerTrustedRuntimeIpcHandler('mcpworkers:getProvisioningClientStatus', async () => provisioningClient.getConnectionStatus())
+    registerTrustedRuntimeIpcHandler('mcpworkers:connectProvisioningClient', async (_event, reference: unknown) => provisioningClient.connect(reference))
+    registerTrustedRuntimeIpcHandler('mcpworkers:unlockProvisioningClient', async () => {
+      const password = await promptForPassword()
+      return provisioningClient.unlock(password)
+    })
+    registerTrustedRuntimeIpcHandler('mcpworkers:disconnectProvisioningClient', async () => provisioningClient.disconnect())
+    registerTrustedRuntimeIpcHandler('mcpworkers:getProvisioningSnapshot', async () => provisioningClient.getSnapshot())
+    registerTrustedRuntimeIpcHandler('mcpworkers:preparePackageProvisioning', async (_event, input: unknown) => {
+      if (!input || typeof input !== 'object' || Array.isArray(input)
+        || Object.keys(input).some((key) => !['definitionId', 'releaseTag', 'version', 'idempotencyKey'].includes(key))) {
+        throw new Error('Package provisioning accepts only Definition ID, exact release tag, version and idempotency key.')
+      }
+      return provisioningClient.preparePackageProvisioning(input as Parameters<McpWorkersClient['preparePackageProvisioning']>[0])
+    })
+    registerTrustedRuntimeIpcHandler('mcpworkers:getPackageProvisioningOperation', async (_event, operationId: unknown) => {
+      if (typeof operationId !== 'string') throw new Error('Package provisioning operation ID is required.')
+      return provisioningClient.getPackageProvisioningOperation(operationId)
+    })
+    registerTrustedRuntimeIpcHandler('mcpworkers:discardPackageProvisioningApproval', async (_event, operationId: unknown) => {
+      if (typeof operationId !== 'string') throw new Error('Package provisioning operation ID is required.')
+      provisioningClient.discardPreparedPackageProvisioningApproval(operationId)
+      return true
+    })
+    registerTrustedRuntimeIpcHandler('mcpworkers:approvePackageProvisioning', async (_event, operationId: unknown) => {
+      if (typeof operationId !== 'string') throw new Error('Package provisioning operation ID is required.')
+      const preview = provisioningClient.getPendingPackageProvisioningPreview(operationId)
+      if (!preview) throw new Error('The one-time approval is not available in this DevKit session. Prepare a new package operation.')
+      const dialogOptions = {
+        type: 'warning' as const,
+        title: 'Approve MCPWorkers package installation',
+        message: 'Install ' + preview.definitionId + '@' + preview.version + '?',
+        detail: [
+          'Source: ' + preview.sourceRepository,
+          'Release tag: ' + preview.releaseTag,
+          'Target: ' + preview.target.os + '-' + preview.target.arch,
+          'Manifest SHA-256: ' + preview.manifestSha256,
+          'Archive SHA-256: ' + preview.archiveSha256,
+          'Capabilities: ' + (preview.capabilities.join(', ') || 'none'),
+          'Permissions: ' + (preview.permissions.join(', ') || 'none'),
+          'Approval expires: ' + preview.expiresAt,
+          '',
+          'This installs an immutable package only. It will not register, configure, activate or start a Worker.',
+        ].join(String.fromCharCode(10)),
+        buttons: ['Install package', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+      }
+      let confirmation: Awaited<ReturnType<typeof dialog.showMessageBox>>
+      try {
+        confirmation = mainWindow
+          ? await dialog.showMessageBox(mainWindow, dialogOptions)
+          : await dialog.showMessageBox(dialogOptions)
+      } catch (error) {
+        provisioningClient.discardPreparedPackageProvisioningApproval(operationId)
+        throw error
+      }
+      if (confirmation.response !== 0) return { approved: false, operation: null }
+      try {
+        const operation = await provisioningClient.commitPreparedPackageProvisioning(operationId)
+        return { approved: true, operation }
+      } catch (error) {
+        provisioningClient.discardPreparedPackageProvisioningApproval(operationId)
+        throw error
+      }
+    })
+  }
   registerTrustedRuntimeIpcHandler('mcpworkers:getSnapshot', async () => client.getSnapshot())
   registerTrustedRuntimeIpcHandler('mcpworkers:getInstanceCredentials', async (_event, instanceId: unknown) => {
     if (typeof instanceId !== 'string') throw new Error('MCPWorkers Instance ID is required.')

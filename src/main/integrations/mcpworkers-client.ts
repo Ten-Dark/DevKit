@@ -67,6 +67,57 @@ export interface McpWorkersSnapshot {
   instances: McpWorkersInstance[]
 }
 
+export type McpWorkersPackageProvisioningState = 'awaiting-approval' | 'installing' | 'installed' | 'failed' | 'reconciliation-required'
+
+export interface McpWorkersPackageTarget {
+  os: string
+  arch: string
+}
+
+export interface McpWorkersPackageProvisioningPreview {
+  id: string
+  state: 'awaiting-approval'
+  contractVersion: '1'
+  definitionId: string
+  sourceRepository: string
+  releaseTag: string
+  version: string
+  target: McpWorkersPackageTarget
+  manifestSha256: string
+  archiveSha256: string
+  capabilities: string[]
+  permissions: string[]
+  operationDigest: string
+  expiresAt: string
+  createdAt: string
+}
+
+export interface McpWorkersPackageProvisioningOperation {
+  id: string
+  state: McpWorkersPackageProvisioningState
+  definitionId: string
+  sourceRepository: string
+  releaseTag: string
+  version: string
+  target: McpWorkersPackageTarget
+  manifestSha256: string
+  archiveSha256: string
+  capabilities?: string[]
+  permissions?: string[]
+  result?: { packageRef: string; fileCount: number; totalBytes: number; commitSha: string }
+  createdAt: string
+  updatedAt: string
+}
+
+export interface McpWorkersPackageProvisioningInput {
+  definitionId: string
+  releaseTag: string
+  version: string
+  idempotencyKey: string
+}
+
+
+
 export interface McpWorkersClientOptions {
   baseUrl?: string
   timeoutMs?: number
@@ -119,6 +170,72 @@ function isCredentialRequirement(value: unknown): value is McpWorkersCredentialR
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const SHA256_PATTERN = /^[a-f0-9]{64}$/i
+const SEMVER_PATTERN = /^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:[+][0-9A-Za-z.-]+)?$/
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= 128 && value.every((item) => typeof item === 'string' && item.length <= 256)
+}
+
+function parsePackageTarget(value: unknown): McpWorkersPackageTarget {
+  if (!isRecord(value) || typeof value.os !== 'string' || value.os.length > 32
+    || typeof value.arch !== 'string' || value.arch.length > 32) {
+    throw new Error('MCPWorkers returned invalid package target metadata.')
+  }
+  return { os: value.os, arch: value.arch }
+}
+
+function parsePackageProvisioningOperation(value: unknown): McpWorkersPackageProvisioningOperation {
+  if (!isRecord(value) || typeof value.id !== 'string' || !UUID_PATTERN.test(value.id)
+    || !['awaiting-approval', 'installing', 'installed', 'failed', 'reconciliation-required'].includes(String(value.state))
+    || typeof value.definitionId !== 'string' || typeof value.sourceRepository !== 'string'
+    || typeof value.releaseTag !== 'string' || typeof value.version !== 'string'
+    || !SHA256_PATTERN.test(String(value.manifestSha256)) || !SHA256_PATTERN.test(String(value.archiveSha256))
+    || typeof value.createdAt !== 'string' || !Number.isFinite(Date.parse(value.createdAt))
+    || typeof value.updatedAt !== 'string' || !Number.isFinite(Date.parse(value.updatedAt))) {
+    throw new Error('MCPWorkers returned an invalid package provisioning operation.')
+  }
+  const target = parsePackageTarget(value.target)
+  if (value.capabilities !== undefined && !isStringArray(value.capabilities)) throw new Error('MCPWorkers returned invalid package capabilities.')
+  if (value.permissions !== undefined && !isStringArray(value.permissions)) throw new Error('MCPWorkers returned invalid package permissions.')
+  let result: McpWorkersPackageProvisioningOperation['result']
+  if (value.result !== undefined) {
+    if (!isRecord(value.result) || typeof value.result.packageRef !== 'string'
+      || !Number.isSafeInteger(value.result.fileCount) || (value.result.fileCount as number) < 0
+      || !Number.isSafeInteger(value.result.totalBytes) || (value.result.totalBytes as number) < 0
+      || typeof value.result.commitSha !== 'string') {
+      throw new Error('MCPWorkers returned an invalid package installation result.')
+    }
+    result = {
+      packageRef: value.result.packageRef,
+      fileCount: value.result.fileCount as number,
+      totalBytes: value.result.totalBytes as number,
+      commitSha: value.result.commitSha,
+    }
+  }
+  return {
+    id: value.id,
+    state: value.state as McpWorkersPackageProvisioningState,
+    definitionId: value.definitionId,
+    sourceRepository: value.sourceRepository,
+    releaseTag: value.releaseTag,
+    version: value.version,
+    target,
+    manifestSha256: value.manifestSha256 as string,
+    archiveSha256: value.archiveSha256 as string,
+    ...(value.capabilities !== undefined ? { capabilities: [...value.capabilities as string[]] } : {}),
+    ...(value.permissions !== undefined ? { permissions: [...value.permissions as string[]] } : {}),
+    ...(result ? { result } : {}),
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+  }
+}
+
+
+
+
 
 async function readJsonBounded(response: Response, maxBytes = 2 * 1024 * 1024): Promise<unknown> {
   const declaredLength = Number(response.headers.get('content-length'))
@@ -202,6 +319,7 @@ export class McpWorkersClient {
   private secretReference: SecretReference | null = null
   private initialized = false
   private initializationError: string | null = null
+  private readonly pendingPackageApprovals = new Map<string, { challenge: string; preview: McpWorkersPackageProvisioningPreview }>()
 
   constructor(options: McpWorkersClientOptions) {
     this.baseUrl = validateBaseUrl(options.baseUrl ?? DEFAULT_BASE_URL)
@@ -372,6 +490,135 @@ export class McpWorkersClient {
     }
   }
 
+  async preparePackageProvisioning(input: McpWorkersPackageProvisioningInput): Promise<McpWorkersPackageProvisioningPreview> {
+    await this.initialize()
+    if (!isRecord(input)) throw new Error('Package provisioning request is invalid.')
+    const { definitionId, releaseTag, version, idempotencyKey } = input
+    const hasControlCharacters = (value: string) => [...value].some((character) => {
+      const code = character.charCodeAt(0)
+      return code < 32 || code === 127
+    })
+    if (typeof definitionId !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(definitionId)
+      || typeof releaseTag !== 'string' || !releaseTag.trim() || releaseTag.length > 128
+      || hasControlCharacters(releaseTag) || releaseTag.trim().toLowerCase() === 'latest'
+      || typeof version !== 'string' || !SEMVER_PATTERN.test(version)
+      || typeof idempotencyKey !== 'string' || idempotencyKey.length < 16 || idempotencyKey.length > 128
+      || [...idempotencyKey].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) > 126)) {
+      throw new Error('Package provisioning request is invalid. Use a concrete immutable release tag, semantic version and 16–128 character idempotency key.')
+    }
+    const target = { os: process.platform, arch: process.arch }
+    const payload = await this.request<unknown>('/v1/package-provisioning/operations', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify({
+        contractVersion: '1',
+        definitionId,
+        releaseTag: releaseTag.trim(),
+        expected: { version },
+        target,
+      }),
+    }, 10_000)
+    if (!isRecord(payload) || !isRecord(payload.operation)) throw new Error('MCPWorkers returned an invalid package provisioning preview.')
+    const operation = payload.operation
+    const approval = operation.approval
+    const returnedTarget = parsePackageTarget(operation.target)
+    const repositoryParts = typeof operation.sourceRepository === 'string' ? operation.sourceRepository.split('/') : []
+    const challenge = isRecord(approval) && typeof approval.challenge === 'string' ? approval.challenge : ''
+    if (operation.state !== 'awaiting-approval' || operation.contractVersion !== '1'
+      || typeof operation.id !== 'string' || !UUID_PATTERN.test(operation.id)
+      || operation.definitionId !== definitionId || operation.releaseTag !== releaseTag.trim()
+      || operation.version !== version || repositoryParts.length !== 2
+      || repositoryParts.some((part) => !part || [...part].some((character) => character.charCodeAt(0) <= 32 || character.charCodeAt(0) === 127))
+      || returnedTarget.os !== target.os || returnedTarget.arch !== target.arch
+      || !SHA256_PATTERN.test(String(operation.manifestSha256)) || !SHA256_PATTERN.test(String(operation.archiveSha256))
+      || !SHA256_PATTERN.test(String(operation.operationDigest))
+      || !isStringArray(operation.capabilities) || !isStringArray(operation.permissions)
+      || typeof operation.createdAt !== 'string' || !Number.isFinite(Date.parse(operation.createdAt))
+      || challenge.length < 32 || challenge.length > 512
+      || [...challenge].some((character) => character.charCodeAt(0) < 33 || character.charCodeAt(0) > 126)
+      || !isRecord(approval) || typeof approval.expiresAt !== 'string'
+      || !Number.isFinite(Date.parse(approval.expiresAt)) || Date.parse(approval.expiresAt) <= Date.now()) {
+      throw new Error('MCPWorkers returned an invalid or mismatched package approval preview.')
+    }
+    const preview: McpWorkersPackageProvisioningPreview = {
+      id: operation.id,
+      state: 'awaiting-approval',
+      contractVersion: '1',
+      definitionId: operation.definitionId,
+      sourceRepository: operation.sourceRepository as string,
+      releaseTag: operation.releaseTag,
+      version: operation.version,
+      target: returnedTarget,
+      manifestSha256: operation.manifestSha256 as string,
+      archiveSha256: operation.archiveSha256 as string,
+      capabilities: [...operation.capabilities as string[]],
+      permissions: [...operation.permissions as string[]],
+      operationDigest: operation.operationDigest as string,
+      expiresAt: approval.expiresAt,
+      createdAt: operation.createdAt,
+    }
+    this.pendingPackageApprovals.set(preview.id, { challenge, preview })
+    while (this.pendingPackageApprovals.size > 32) {
+      const oldest = this.pendingPackageApprovals.keys().next().value
+      if (!oldest) break
+      this.pendingPackageApprovals.delete(oldest)
+    }
+    return preview
+  }
+
+  getPendingPackageProvisioningPreview(operationId: string): McpWorkersPackageProvisioningPreview | null {
+    if (!UUID_PATTERN.test(operationId)) throw new Error('Package provisioning operation ID is invalid.')
+    return this.pendingPackageApprovals.get(operationId)?.preview ?? null
+  }
+
+  discardPreparedPackageProvisioningApproval(operationId: string): void {
+    if (!UUID_PATTERN.test(operationId)) throw new Error('Package provisioning operation ID is invalid.')
+    this.pendingPackageApprovals.delete(operationId)
+  }
+
+  async commitPreparedPackageProvisioning(operationId: string): Promise<McpWorkersPackageProvisioningOperation> {
+    await this.initialize()
+    if (!UUID_PATTERN.test(operationId)) throw new Error('Package provisioning operation ID is invalid.')
+    const pending = this.pendingPackageApprovals.get(operationId)
+    if (!pending) throw new Error('The one-time approval is not available in this DevKit session. Prepare a new package operation.')
+    if (Date.parse(pending.preview.expiresAt) <= Date.now()) {
+      this.pendingPackageApprovals.delete(operationId)
+      throw new Error('The package approval preview expired. Prepare a new operation before installing.')
+    }
+    // Consume before the first network await so concurrent IPC requests cannot reuse it.
+    this.pendingPackageApprovals.delete(operationId)
+    let response: unknown
+    try {
+      response = await this.request<unknown>('/v1/package-provisioning/operations/' + encodeURIComponent(operationId) + '/commit', {
+        method: 'POST',
+        body: JSON.stringify({ approval: { challenge: pending.challenge, operationDigest: pending.preview.operationDigest } }),
+      }, 10_000)
+    } catch (error) {
+      throw new Error(
+        'Package commit was not confirmed. The one-time approval was discarded. Refresh the operation status before taking further action.',
+        { cause: error },
+      )
+    }
+    if (!isRecord(response) || !isRecord(response.operation)) {
+      throw new Error('MCPWorkers returned an invalid package commit response. Refresh the operation status before retrying.')
+    }
+    let operation = parsePackageProvisioningOperation(response.operation)
+    const deadline = Date.now() + 5 * 60_000
+    while (operation.state === 'installing' && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000))
+      operation = await this.getPackageProvisioningOperation(operationId)
+    }
+    return operation
+  }
+
+  async getPackageProvisioningOperation(operationId: string): Promise<McpWorkersPackageProvisioningOperation> {
+    await this.initialize()
+    if (!UUID_PATTERN.test(operationId)) throw new Error('Package provisioning operation ID is invalid.')
+    const response = await this.request<unknown>('/v1/package-provisioning/operations/' + encodeURIComponent(operationId), {}, 10_000)
+    if (!isRecord(response) || !isRecord(response.operation)) throw new Error('MCPWorkers returned an invalid package operation status.')
+    return parsePackageProvisioningOperation(response.operation)
+  }
+
   async listKeePassEntries(databasePath: string, unlockPassword: string): Promise<SecretProviderEntry[]> {
     if (typeof databasePath !== 'string' || !path.isAbsolute(databasePath)
       || databasePath.length > 4_096 || /[\r\n\0]/.test(databasePath)) {
@@ -452,10 +699,12 @@ export class McpWorkersClient {
 
   dispose(): void {
     this.token = null
+    this.pendingPackageApprovals.clear()
   }
 
   async disconnect(): Promise<boolean> {
     const hadConnection = Boolean(this.secretReference || this.token || this.initializationError)
+    this.pendingPackageApprovals.clear()
     this.token = null
     this.secretReference = null
     this.initializationError = null

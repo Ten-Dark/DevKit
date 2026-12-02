@@ -85,6 +85,15 @@ beforeEach(() => {
     connectCredentialClient: vi.fn().mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with the dedicated credential client.' }),
     unlockCredentialClient: vi.fn().mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with the dedicated credential client.' }),
     disconnectCredentialClient: vi.fn().mockResolvedValue(true),
+    getProvisioningClientStatus: vi.fn().mockResolvedValue({ state: 'disconnected', baseUrl: 'http://127.0.0.1:43127', detail: 'No package-provisioning credential is configured.' }),
+    getProvisioningSnapshot: vi.fn().mockResolvedValue({ definitions: [], instances: [] }),
+    connectProvisioningClient: vi.fn().mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with the package-provisioning client.' }),
+    unlockProvisioningClient: vi.fn().mockResolvedValue({ state: 'connected', baseUrl: 'http://127.0.0.1:43127', detail: 'Authenticated with the package-provisioning client.' }),
+    disconnectProvisioningClient: vi.fn().mockResolvedValue(true),
+    preparePackageProvisioning: vi.fn(),
+    approvePackageProvisioning: vi.fn(),
+    discardPackageProvisioningApproval: vi.fn().mockResolvedValue(true),
+    getPackageProvisioningOperation: vi.fn(),
     checkHealth: vi.fn().mockResolvedValue({ state: 'healthy' }),
     lifecycle: vi.fn().mockResolvedValue({}),
     getInstanceCredentials: vi.fn().mockResolvedValue({ instanceId: '00000000-0000-4000-8000-000000000001', revision: 4, credentials: {}, targets: [] }),
@@ -134,6 +143,137 @@ describe('Services page', () => {
     expect(await screen.findByText('API v1 reachable')).toBeTruthy()
     expect(screen.getByText(/No MCPWorkers client credential is configured/)).toBeTruthy()
     expect(mcpWorkersApi.getHealth).toHaveBeenCalledOnce()
+  })
+
+  it('renders the package provisioning panel with a separate scoped client status', async () => {
+    render(<ServicesPage />)
+    expect(await screen.findByText('Dedicated provisioning client')).toBeTruthy()
+    expect(screen.getByText('Worker package provisioning')).toBeTruthy()
+    expect(mcpWorkersApi.getProvisioningClientStatus).toHaveBeenCalledOnce()
+    expect(mcpWorkersApi.getProvisioningSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('loads Worker Definitions only after the dedicated provisioning client is authenticated', async () => {
+    mcpWorkersApi.getProvisioningClientStatus.mockResolvedValue({
+      state: 'connected',
+      baseUrl: 'http://127.0.0.1:43127',
+      detail: 'Authenticated with the package-provisioning client.',
+    })
+    mcpWorkersApi.getProvisioningSnapshot.mockResolvedValue({
+      definitions: [{ id: 'localmcp', name: 'LocalMCP', definitionVersion: '1.0.0', capabilities: ['mcp.tools'], platforms: ['win32-x64'] }],
+      instances: [],
+    })
+
+    render(<ServicesPage />)
+    expect(await screen.findByRole('option', { name: 'LocalMCP (localmcp)' })).toBeTruthy()
+    expect(mcpWorkersApi.getProvisioningSnapshot).toHaveBeenCalledOnce()
+    expect(mcpWorkersApi.getSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('prepares an immutable package preview without exposing approval material', async () => {
+    mcpWorkersApi.getProvisioningClientStatus.mockResolvedValue({
+      state: 'connected',
+      baseUrl: 'http://127.0.0.1:43127',
+      detail: 'Authenticated with the package-provisioning client.',
+    })
+    mcpWorkersApi.getProvisioningSnapshot.mockResolvedValue({
+      definitions: [{ id: 'localmcp', name: 'LocalMCP', definitionVersion: '1.0.0', capabilities: ['mcp.tools'], platforms: ['win32-x64'] }],
+      instances: [],
+    })
+    mcpWorkersApi.preparePackageProvisioning.mockResolvedValue({
+      id: 'operation-1',
+      state: 'awaiting-approval',
+      contractVersion: '1',
+      definitionId: 'localmcp',
+      sourceRepository: 'Ten-Dark/LocalMCP',
+      releaseTag: 'v1.0.0',
+      version: '1.0.0',
+      target: { os: 'win32', arch: 'x64' },
+      manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64),
+      capabilities: ['mcp.tools'],
+      permissions: [],
+      operationDigest: 'c'.repeat(64),
+      expiresAt: '2026-12-02T00:00:00.000Z',
+      createdAt: '2026-12-01T23:00:00.000Z',
+    })
+
+    render(<ServicesPage />)
+    await screen.findByRole('option', { name: 'LocalMCP (localmcp)' })
+    fireEvent.change(screen.getByPlaceholderText('v1.2.3'), { target: { value: 'v1.0.0' } })
+    fireEvent.change(screen.getByPlaceholderText('1.2.3'), { target: { value: '1.0.0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare package' }))
+
+    expect(await screen.findByText('Review immutable package identity')).toBeTruthy()
+    expect(screen.getByText('a'.repeat(64))).toBeTruthy()
+    expect(screen.getByText('b'.repeat(64))).toBeTruthy()
+    expect(screen.queryByText('secret-approval-challenge')).toBeNull()
+    expect(mcpWorkersApi.preparePackageProvisioning.mock.results[0]?.value).not.toHaveProperty('challenge')
+    expect(mcpWorkersApi.preparePackageProvisioning).toHaveBeenCalledWith(expect.objectContaining({
+      definitionId: 'localmcp',
+      releaseTag: 'v1.0.0',
+      version: '1.0.0',
+    }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel preview' }))
+    await waitFor(() => expect(mcpWorkersApi.discardPackageProvisioningApproval).toHaveBeenCalledWith('operation-1'))
+    expect(screen.queryByText('Review immutable package identity')).toBeNull()
+  })
+
+  it('clears a failed approval preview and refreshes the Manager operation instead of allowing a retry', async () => {
+    mcpWorkersApi.getProvisioningClientStatus.mockResolvedValue({
+      state: 'connected',
+      baseUrl: 'http://127.0.0.1:43127',
+      detail: 'Authenticated with the package-provisioning client.',
+    })
+    mcpWorkersApi.getProvisioningSnapshot.mockResolvedValue({
+      definitions: [{ id: 'localmcp', name: 'LocalMCP', definitionVersion: '1.0.0', capabilities: ['mcp.tools'], platforms: ['win32-x64'] }],
+      instances: [],
+    })
+    mcpWorkersApi.preparePackageProvisioning.mockResolvedValue({
+      id: 'operation-1',
+      state: 'awaiting-approval',
+      contractVersion: '1',
+      definitionId: 'localmcp',
+      sourceRepository: 'Ten-Dark/LocalMCP',
+      releaseTag: 'v1.0.0',
+      version: '1.0.0',
+      target: { os: 'win32', arch: 'x64' },
+      manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64),
+      capabilities: ['mcp.tools'],
+      permissions: [],
+      operationDigest: 'c'.repeat(64),
+      expiresAt: '2026-12-02T00:00:00.000Z',
+      createdAt: '2026-12-01T23:00:00.000Z',
+    })
+    mcpWorkersApi.approvePackageProvisioning.mockRejectedValue(new Error('Package commit was not confirmed.'))
+    mcpWorkersApi.getPackageProvisioningOperation.mockResolvedValue({
+      id: 'operation-1',
+      state: 'reconciliation-required',
+      definitionId: 'localmcp',
+      sourceRepository: 'Ten-Dark/LocalMCP',
+      releaseTag: 'v1.0.0',
+      version: '1.0.0',
+      target: { os: 'win32', arch: 'x64' },
+      manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64),
+      createdAt: '2026-12-01T23:00:00.000Z',
+      updatedAt: '2026-12-01T23:01:00.000Z',
+    })
+
+    render(<ServicesPage />)
+    await screen.findByRole('option', { name: 'LocalMCP (localmcp)' })
+    fireEvent.change(screen.getByPlaceholderText('v1.2.3'), { target: { value: 'v1.0.0' } })
+    fireEvent.change(screen.getByPlaceholderText('1.2.3'), { target: { value: '1.0.0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare package' }))
+    await screen.findByText('Review immutable package identity')
+    fireEvent.click(screen.getByRole('button', { name: 'Approve & install' }))
+
+    expect(await screen.findByText('reconciliation-required')).toBeTruthy()
+    expect(screen.queryByText('Review immutable package identity')).toBeNull()
+    expect(mcpWorkersApi.getPackageProvisioningOperation).toHaveBeenCalledWith('operation-1')
+    expect(mcpWorkersApi.approvePackageProvisioning).toHaveBeenCalledOnce()
   })
 
   it('shows external Manager ownership and never offers to stop an external process', async () => {
@@ -320,7 +460,7 @@ describe('Services page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Configure upstream credentials' }))
     await screen.findByText(/MCPWORKERS_DATA_ROOT/)
     fireEvent.click(screen.getByText('Provision the scoped client if it has not been created yet'))
-    const command = await screen.findByText(/MCPWORKERS_DATA_ROOT/)
+    const command = await screen.findByText((_, element) => element?.tagName === 'CODE' && Boolean(element.textContent?.includes('--id devkit-credentials')))
     expect(command.textContent).toContain("Sondr''s Store")
     expect(command.textContent).toContain('finally')
     expect(command.textContent).toContain('--secret-ref "Dev Secrets / MCPWorkers / DevKit Credential Setup"')

@@ -51,9 +51,23 @@ async function main() {
   if (!entryStat.isFile()) throw new Error('MCPWorkers Manager CLI entrypoint is missing.');
   const cliSource = await fs.readFile(managerEntry, 'utf8');
   const pathsSource = await fs.readFile(path.join(managerRoot, 'src', 'paths.ts'), 'utf8');
+  const apiSource = await fs.readFile(path.join(managerRoot, 'src', 'api', 'server.ts'), 'utf8');
+  const externalClientsSource = await fs.readFile(path.join(managerRoot, 'src', 'external-clients.ts'), 'utf8');
+  const provisioningStorePath = path.join(managerRoot, 'src', 'package-provisioning-store.ts');
+  const provisioningStoreExists = await fs.stat(provisioningStorePath)
+    .then((stat) => stat.isFile())
+    .catch(() => false);
+
   if (!cliSource.includes('DEVKIT_MCPWORKERS_SHUTDOWN_PIPE')
     || !pathsSource.includes('MCPWORKERS_DATA_ROOT')) {
     throw new Error('MCPWorkers source is missing the required DevKit Runtime shutdown/data-root contract.');
+  }
+  if (!apiSource.includes('/v1/package-provisioning/operations')
+    || !externalClientsSource.includes('workers.packages.provision')
+    || !provisioningStoreExists) {
+    throw new Error(
+      'The selected MCPWorkers source does not provide Package Provisioning v1. Set MCPWORKERS_REPO to a compatible MCPWorkers checkout.',
+    );
   }
 
   const managerRequire = createRequire(packagePath);

@@ -1,6 +1,6 @@
 # MCPWorkers Integration — DevKit Stage 2
 
-**Status:** MCPWorkers API v1 integration and Runtime lifecycle acceptance are complete on Windows 11 x64. The authenticated client, KeePassXC scoped-client-token resolution, Definition/Instance discovery, health checks and explicit Worker lifecycle controls are implemented. The Runtime supervisor attaches to a healthy external Manager or launches a configured sidecar, waits for API and shutdown-pipe readiness, and gracefully shuts down only a Manager launched by the current DevKit session. The sidecar uses Electron's embedded Node runtime; no global Node installation is needed. Development, packaged and NSIS-installed existing-data-root E2E pass. The final Stage 2 audit is complete. Direct LocalMCP/Tunnel lifecycle controls have been retired. Stage 2 was integrated into `main` on 2026-11-28 via fast-forward.
+**Status:** Stage 2 MCPWorkers API v1 integration and Runtime lifecycle acceptance are complete on Windows 11 x64. MP-05 package provisioning is implemented on its isolated DevKit feature branch and passes the production build, Windows native validation, Manager sidecar lifecycle smoke test and an end-to-end test against an isolated Manager API. It is not merged or released. The end-to-end test uses a controlled test ReleaseInstaller; real upstream archive download/installation and packaged DevKit acceptance remain separate gates. The existing authenticated client, KeePassXC scoped-client-token resolution, Definition/Instance discovery, health checks and explicit Worker lifecycle controls remain unchanged. The Runtime supervisor attaches to a healthy external Manager or launches a configured sidecar, waits for API and shutdown-pipe readiness, and gracefully shuts down only a Manager launched by the current DevKit session. The sidecar uses Electron's embedded Node runtime; no global Node installation is needed. Development, packaged and NSIS-installed existing-data-root E2E for Stage 2 pass. Direct LocalMCP/Tunnel lifecycle controls have been retired. Stage 2 was integrated into main on 2026-11-28 via fast-forward.
 **Target:** DevKit Stage 2 — Unified Workspace MVP.
 **Related project:** `C:\Users\Sondr\Projects\MCPWorkers`
 **Contract:** MCPWorkers Public API v1 and Worker Contract v1.
@@ -58,7 +58,7 @@ DevKit resolves the entry using its KeePassXC Secret Provider. On explicit Conne
 - `workers.lifecycle`: explicit start/stop/restart.
 - `workers.credentials`: read or replace only one Worker's per-Instance secret-reference mapping through `GET/PUT /v1/instances/{instanceId}/credentials`. It does not expose secret values, global credential references, generic Worker configuration writes or Manager root access.
 
-The existing `devkit` client remains scoped to read, health and lifecycle. The optional credential workflow uses a separate `devkit-credentials` client with only `workers.read` and `workers.credentials`: read is required for the authenticated connection check, while `workers.credentials` grants only per-Instance credential-reference access. Definition mutation, package operations, generic worker configuration, recovery and failover are not exposed by either DevKit client.
+The existing devkit client remains scoped to read, health and lifecycle. The optional credential workflow uses a separate devkit-credentials client with only workers.read and workers.credentials. MP-05 package provisioning uses a third independent devkit-package-provisioning client with only workers.read and workers.packages.provision. These scopes are not added to the existing clients. Package provisioning installs a verified immutable package only; it does not register, configure, activate or start a Worker Instance.
 
 ### 3.3 Worker credential resolution
 
@@ -76,6 +76,22 @@ Credential values are resolved only when DevKit launched and still owns the Mana
 
 An externally attached Manager is non-owning and cannot use DevKit's session broker. The UI therefore allows inspection but disables assignment writes for that Manager. The current native broker helper is Windows x64-only and is bundled self-contained in the installer; building from source requires the .NET 10 SDK.
 
+### 3.4 Package provisioning (MP-05)
+
+**Status:** Implemented on the isolated `feat/devkit-package-provisioning` branch. Automated client/IPC/Renderer coverage and an end-to-end DevKit client ↔ isolated Manager API v1 test pass. The end-to-end test uses the actual Manager PackageInstaller with a local fixture GitHub API/asset transport and a synthetic ZIP; it verifies archive download, digest validation, safe extraction, installed inventory, reconciliation and operation persistence after Manager restart. It does not contact GitHub or verify a real upstream Worker release. It does not add a generic tool-execution route to the Manager control plane.
+
+Provision the dedicated client from the same Manager data root:
+
+```powershell
+npm --prefix platform/worker-manager run start -- client create --id devkit-package-provisioning --label "DevKit package provisioning" --secret-ref "Dev Secrets / MCPWorkers / DevKit Package Provisioning" --scopes workers.read,workers.packages.provision
+```
+
+The Manager generates the token directly into the named KeePassXC entry and stores only its token hash. DevKit persists an OS-encrypted KeePassXC reference in the independent mcpworkers-provisioning-connection.json store. It never uses the Manager root token or the main devkit / devkit-credentials connections for package provisioning.
+
+The Main Process performs Prepare and retains the one-time approval material. The Renderer receives an immutable preview containing the exact Definition, release tag, version, target, manifest/archive hashes, capabilities, permissions and expiry, but never receives the approval challenge. Commit is available only after a native Main Process confirmation. Cancellation, missing/expired approval material or a disconnected client must not commit an installation. Cancelling a preview discards its pending approval material; Commit consumes the approval before network I/O so concurrent requests cannot reuse it. If the Commit response is lost or invalid, DevKit discards the approval and queries the Manager operation status instead of retrying automatically.
+
+The resulting operation installs a verified package only. It must not automatically register an Instance, assign credentials, configure, activate, start, stop or restart a Worker. These remain separate Manager-owned workflows with their own explicit contracts and approvals.
+
 ## 4. Implemented Stage 2 integration
 
 1. Connection state: unavailable, API reachable, configured/locked, connected, unauthorized, insufficient scope, incompatible API and request error.
@@ -87,7 +103,7 @@ An externally attached Manager is non-owning and cannot use DevKit's session bro
 7. Bounded requests, sanitized errors and no token-bearing diagnostics.
 8. Worker Instance lifecycle remains explicit; Manager startup and shutdown are coordinated by DevKit Runtime under the ownership policy below.
 
-MCPWorkers remains authoritative for package, configuration, activation, recovery and failover workflows. DevKit exposes only the narrow per-Instance credential-reference workflow described in section 3.2; credential values are resolved separately through the session-scoped broker and are never sent through API v1.
+MCPWorkers remains authoritative for package installation, configuration, activation, recovery and failover. DevKit's MP-05 workflow invokes only the narrow Package Provisioning v1 contract described in section 3.4; it does not take ownership of the package store or Worker lifecycle.
 
 ## 4.1 DevKit Runtime ownership of the Manager
 
@@ -98,7 +114,7 @@ MCPWorkers remains authoritative for package, configuration, activation, recover
 - `ProcessObservation.identityVerified` and lifecycle ownership are separate. A healthy external Manager is represented as `state: present`, `identityVerified: false`, `ownership: external`; the Runtime may report it healthy after the HTTP readiness probe, while both the adapter and UI continue to forbid stop/unregister actions.
 - If Manager startup fails, report a degraded/unavailable workspace dependency with actionable diagnostics; do not silently fall back to direct LocalMCP/Tunnel lifecycle control.
 - Manager startup does not automatically start Worker Instances. Worker start/stop/restart remains an explicit, separately confirmed API v1 action.
-- DevKit builds the Manager CLI into `dist-electron/mcpworkers-manager/manager.mjs` from the sibling MCPWorkers source checkout and includes it as `resources/mcpworkers-manager/manager.mjs` in the installer. At runtime, DevKit launches that bundle through its own Electron executable with `ELECTRON_RUN_AS_NODE=1`; it does not depend on global Node or a manually opened terminal.
+- DevKit builds the Manager CLI into dist-electron/mcpworkers-manager/manager.mjs from the MCPWorkers source checkout and includes it as resources/mcpworkers-manager/manager.mjs in the installer. The build script validates the DevKit shutdown/data-root contract and the Package Provisioning v1 API/scope before bundling; an incompatible checkout fails the build instead of silently producing a stale sidecar. Set MCPWORKERS_REPO to the intended checkout when the compatible MCPWorkers branch is not yet the sibling source. At runtime, DevKit launches the bundle through its own Electron executable with ELECTRON_RUN_AS_NODE=1; it does not depend on global Node or a manually opened terminal.
 - The Manager data root is passed through the non-secret `MCPWORKERS_DATA_ROOT` environment setting. Development defaults to the existing sibling `MCPWorkers/.mcpworkers` directory. Packaged builds use the existing data root selected through Services; DevKit persists only that path in `mcpworkers-manager-runtime.json` under its own user-data directory. `DEVKIT_MCPWORKERS_DATA_ROOT` remains an optional deployment override. The selected root must already contain a regular `registry/registry.json`; the Manager may provision its own DPAPI-protected daemon token under that root if one does not exist. DevKit does not create a new data-root directory or migrate existing data.
 - DevKit creates a random per-session Windows named pipe and passes its path to the Manager as `DEVKIT_MCPWORKERS_SHUTDOWN_PIPE`. The Manager sends a readiness handshake and listens for a shutdown request. Runtime waits for graceful exit, then uses its verified process handle for bounded fallback termination only if necessary. The pipe path is transient and is not a credential.
 - When the Manager is launched and owned by the current DevKit session, Runtime may also create a separate session-scoped credential broker pipe and random capability. It passes only those transient values to the Manager process, then binds the broker to the verified Manager PID after readiness. The broker is closed on failed startup, Manager shutdown or Runtime disposal. External Manager attachment never creates or claims a credential broker.
@@ -114,7 +130,7 @@ MCPWorkers remains authoritative for package, configuration, activation, recover
 
 ## 6. Implementation status
 
-The Stage 2 integration is implemented and technically accepted on Windows 11 x64. The implementation covers the authenticated API v1 client, scoped KeePassXC-backed client-token resolution, Definition/Instance discovery, on-demand health checks, explicit Worker lifecycle requests, Manager attach/sidecar startup, API and shutdown-pipe readiness, embedded-Node Manager packaging, persisted existing-data-root selection and owned-only graceful shutdown.
+Stage 2 remains implemented and technically accepted on Windows 11 x64. MP-05 is implemented on its isolated feature branch. The complete DevKit production build passes when pointed at the compatible MCPWorkers checkout. Windows native lifecycle/fault-injection and packaged Electron native-provider tests pass; the Manager sidecar startup/readiness/graceful-shutdown smoke test passes. The Windows unpacked/NSIS distribution was generated and all six packaged Electron E2E tests passed. The packaged Manager test uses a disposable data root and verifies Services UI, sidecar ownership and rendering of the Worker package-provisioning panel; it does not execute the provisioning approval flow inside the packaged app. The split full Vitest run reports 609 passed and one environment-dependent KeePassXC CLI test skipped. The isolated Manager API end-to-end test verifies scoped authorization, encrypted-reference persistence, exact preview, one-time approval commit, actual PackageInstaller archive download/extraction through a local fixture transport, installed inventory, reconciliation, operation persistence after Manager restart and no Instance side effects. The test uses a synthetic release/archive and does not contact GitHub. Download and installation of a real upstream Worker release, plus packaged/installed DevKit acceptance for MP-05, remain outstanding. No existing Manager, LocalMCP or LocalMCP-Tunnel runtime was modified.
 
 This document defines the integration contract and ownership behavior. It does not maintain a second copy of the test matrix or stage-level audit results.
 
@@ -122,7 +138,7 @@ This document defines the integration contract and ownership behavior. It does n
 
 The [Stage 2 acceptance record](STAGE_2_UNIFIED_WORKSPACE.md) is the sole source for the complete validation evidence: unit/integration tests, development and packaged E2E, NSIS-installed Runtime E2E, live API acceptance, final audit and known limitations.
 
-**Integration status:** Stage 2 was integrated into `main` on 2026-11-28 via fast-forward after explicit user authorization. The accepted feature branch was already up to date with `origin`; no merge commit was required.
+**Integration status:** Stage 2 was integrated into main on 2026-11-28 via fast-forward after explicit user authorization. MP-05 is implemented on the separate `feat/devkit-package-provisioning` branch, anchored by commit `8670e56` with a subsequent isolated acceptance-test harness; it has not been merged or released.
 
 ## 8. Normative source documents
 

@@ -6,7 +6,15 @@ import type { DependencyPlan } from '../main/core/dependency-engine'
 import type { RuntimeServiceDetails, RuntimeServiceItem, RuntimeStartResult } from '../main/core/runtime-core'
 import type { McpConnectionInput, McpConnectionSummary, McpRegistryPage, McpRegistryServer } from '../shared/mcp'
 import type { LocalIntegrationId, LocalIntegrationStatus } from '../main/integrations/local-integrations'
-import type { McpWorkersConnectionStatus, McpWorkersHealthStatus, McpWorkersInstanceCredentials, McpWorkersSnapshot } from '../main/integrations/mcpworkers-client.js'
+import type {
+  McpWorkersConnectionStatus,
+  McpWorkersHealthStatus,
+  McpWorkersInstanceCredentials,
+  McpWorkersPackageProvisioningInput,
+  McpWorkersPackageProvisioningOperation,
+  McpWorkersPackageProvisioningPreview,
+  McpWorkersSnapshot,
+} from '../main/integrations/mcpworkers-client.js'
 import type { SecretProviderEntry } from '../main/secrets/secret-provider.js'
 import type { McpWorkersManagerRuntimeState } from '../main/integrations/mcpworkers-manager-runtime.js'
 import type { KarakeepSourceSummary, StorageEntryMetadata, StorageFileContent, StorageListing, StorageSearchResult, StorageSourceSummary } from '../shared/storage.js'
@@ -100,7 +108,15 @@ contextBridge.exposeInMainWorld('api', {
     connectCredentialClient: (reference: { providerId: string; reference: Record<string, unknown> }): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:connectCredentialClient', reference),
     unlockCredentialClient: (): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:unlockCredentialClient'),
     disconnectCredentialClient: (): Promise<boolean> => ipcRenderer.invoke('mcpworkers:disconnectCredentialClient'),
-    getSnapshot: (): Promise<McpWorkersSnapshot> => ipcRenderer.invoke('mcpworkers:getSnapshot'),
+    getProvisioningClientStatus: (): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:getProvisioningClientStatus'),
+    getProvisioningSnapshot: (): Promise<McpWorkersSnapshot> => ipcRenderer.invoke('mcpworkers:getProvisioningSnapshot'),
+    connectProvisioningClient: (reference: { providerId: string; reference: Record<string, unknown> }): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:connectProvisioningClient', reference),
+    unlockProvisioningClient: (): Promise<McpWorkersConnectionStatus> => ipcRenderer.invoke('mcpworkers:unlockProvisioningClient'),
+    disconnectProvisioningClient: (): Promise<boolean> => ipcRenderer.invoke('mcpworkers:disconnectProvisioningClient'),
+    preparePackageProvisioning: (input: McpWorkersPackageProvisioningInput): Promise<McpWorkersPackageProvisioningPreview> => ipcRenderer.invoke('mcpworkers:preparePackageProvisioning', input),
+    approvePackageProvisioning: (operationId: string): Promise<{ approved: boolean; operation: McpWorkersPackageProvisioningOperation | null }> => ipcRenderer.invoke('mcpworkers:approvePackageProvisioning', operationId),
+    discardPackageProvisioningApproval: (operationId: string): Promise<boolean> => ipcRenderer.invoke('mcpworkers:discardPackageProvisioningApproval', operationId),
+    getPackageProvisioningOperation: (operationId: string): Promise<McpWorkersPackageProvisioningOperation> => ipcRenderer.invoke('mcpworkers:getPackageProvisioningOperation', operationId),
     checkHealth: (instanceId: string): Promise<unknown> => ipcRenderer.invoke('mcpworkers:checkHealth', instanceId),
     lifecycle: (instanceId: string, action: 'start' | 'stop' | 'restart'): Promise<unknown> => ipcRenderer.invoke('mcpworkers:lifecycle', instanceId, action),
     getInstanceCredentials: (instanceId: string): Promise<McpWorkersInstanceCredentials> => ipcRenderer.invoke('mcpworkers:getInstanceCredentials', instanceId),
@@ -226,6 +242,15 @@ declare global {
         connectCredentialClient: (reference: { providerId: string; reference: Record<string, unknown> }) => Promise<McpWorkersConnectionStatus>
         unlockCredentialClient: () => Promise<McpWorkersConnectionStatus>
         disconnectCredentialClient: () => Promise<boolean>
+        getProvisioningClientStatus: () => Promise<McpWorkersConnectionStatus>
+        getProvisioningSnapshot: () => Promise<McpWorkersSnapshot>
+        connectProvisioningClient: (reference: { providerId: string; reference: Record<string, unknown> }) => Promise<McpWorkersConnectionStatus>
+        unlockProvisioningClient: () => Promise<McpWorkersConnectionStatus>
+        disconnectProvisioningClient: () => Promise<boolean>
+        preparePackageProvisioning: (input: McpWorkersPackageProvisioningInput) => Promise<McpWorkersPackageProvisioningPreview>
+        approvePackageProvisioning: (operationId: string) => Promise<{ approved: boolean; operation: McpWorkersPackageProvisioningOperation | null }>
+        discardPackageProvisioningApproval: (operationId: string) => Promise<boolean>
+        getPackageProvisioningOperation: (operationId: string) => Promise<McpWorkersPackageProvisioningOperation>
         getSnapshot: () => Promise<McpWorkersSnapshot>
         checkHealth: (instanceId: string) => Promise<unknown>
         lifecycle: (instanceId: string, action: 'start' | 'stop' | 'restart') => Promise<unknown>

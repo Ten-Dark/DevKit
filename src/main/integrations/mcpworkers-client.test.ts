@@ -326,6 +326,219 @@ describe('McpWorkersClient', () => {
     )
   })
 
+  it('prepares an exact package preview while keeping the one-time challenge inside the Main Process', async () => {
+    const operationId = '00000000-0000-4000-8000-000000000099'
+    const challenge = 'z'.repeat(43)
+    const expiresAt = new Date(Date.now() + 60_000).toISOString()
+    const createdAt = new Date().toISOString()
+    const operation = {
+      id: operationId,
+      state: 'awaiting-approval',
+      contractVersion: '1',
+      definitionId: 'localmcp',
+      sourceRepository: 'Ten-Dark/LocalMCP',
+      releaseTag: 'v1.2.3',
+      version: '1.2.3',
+      target: { os: process.platform, arch: process.arch },
+      manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64),
+      capabilities: ['mcp.tools'],
+      permissions: ['network'],
+      operationDigest: 'c'.repeat(64),
+      approval: { challenge, expiresAt },
+      createdAt,
+    }
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(response(200, { definitions: [] }))
+      .mockResolvedValueOnce(response(201, { operation }))
+    const client = await createClient(fetchImpl)
+    await client.connect(reference, 'master-password')
+
+    const preview = await client.preparePackageProvisioning({
+      definitionId: 'localmcp',
+      releaseTag: 'v1.2.3',
+      version: '1.2.3',
+      idempotencyKey: 'devkit-intent-00000001',
+    })
+
+    expect(preview).toMatchObject({
+      id: operationId,
+      state: 'awaiting-approval',
+      definitionId: 'localmcp',
+      releaseTag: 'v1.2.3',
+      version: '1.2.3',
+      manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64),
+      operationDigest: 'c'.repeat(64),
+    })
+    expect(JSON.stringify(preview)).not.toContain(challenge)
+    expect(client.getPendingPackageProvisioningPreview(operationId)).toEqual(preview)
+    expect(fetchImpl).toHaveBeenLastCalledWith(
+      new URL('http://127.0.0.1:43127/v1/package-provisioning/operations'),
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer ' + token,
+          'Idempotency-Key': 'devkit-intent-00000001',
+        }),
+        body: JSON.stringify({
+          contractVersion: '1',
+          definitionId: 'localmcp',
+          releaseTag: 'v1.2.3',
+          expected: { version: '1.2.3' },
+          target: { os: process.platform, arch: process.arch },
+        }),
+      }),
+    )
+  })
+
+  it('rejects floating releases, invalid semantic versions and weak idempotency keys before network access', async () => {
+    const fetchImpl = vi.fn()
+    const client = await createClient(fetchImpl)
+    const base = { definitionId: 'localmcp', releaseTag: 'v1.2.3', version: '1.2.3', idempotencyKey: 'devkit-intent-00000001' }
+    await expect(client.preparePackageProvisioning({ ...base, releaseTag: 'latest' })).rejects.toThrow(/concrete immutable release tag/)
+    await expect(client.preparePackageProvisioning({ ...base, version: 'latest' })).rejects.toThrow(/concrete immutable release tag/)
+    await expect(client.preparePackageProvisioning({ ...base, idempotencyKey: 'short' })).rejects.toThrow(/idempotency key/)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('commits only a Main Process-held approval and returns the terminal operation result', async () => {
+    const operationId = '00000000-0000-4000-8000-000000000098'
+    const challenge = 'y'.repeat(43)
+    const createdAt = new Date().toISOString()
+    const expiresAt = new Date(Date.now() + 60_000).toISOString()
+    const preparedOperation = {
+      id: operationId, state: 'awaiting-approval', contractVersion: '1', definitionId: 'localmcp',
+      sourceRepository: 'Ten-Dark/LocalMCP', releaseTag: 'v1.2.3', version: '1.2.3',
+      target: { os: process.platform, arch: process.arch }, manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64), capabilities: ['mcp.tools'], permissions: ['network'],
+      operationDigest: 'c'.repeat(64), approval: { challenge, expiresAt }, createdAt,
+    }
+    const installedOperation = {
+      id: operationId, state: 'installed', definitionId: 'localmcp', sourceRepository: 'Ten-Dark/LocalMCP',
+      releaseTag: 'v1.2.3', version: '1.2.3', target: { os: process.platform, arch: process.arch },
+      manifestSha256: 'a'.repeat(64), archiveSha256: 'b'.repeat(64), createdAt, updatedAt: new Date().toISOString(),
+      result: { packageRef: 'localmcp@1.2.3', fileCount: 4, totalBytes: 4096, commitSha: 'd'.repeat(40) },
+    }
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(response(200, { definitions: [] }))
+      .mockResolvedValueOnce(response(201, { operation: preparedOperation }))
+      .mockResolvedValueOnce(response(200, { operation: installedOperation }))
+    const client = await createClient(fetchImpl)
+    await client.connect(reference, 'master-password')
+    await client.preparePackageProvisioning({
+      definitionId: 'localmcp', releaseTag: 'v1.2.3', version: '1.2.3', idempotencyKey: 'devkit-intent-00000002',
+    })
+
+    await expect(client.commitPreparedPackageProvisioning(operationId)).resolves.toMatchObject({
+      state: 'installed',
+      result: { packageRef: 'localmcp@1.2.3', fileCount: 4, totalBytes: 4096 },
+    })
+    expect(fetchImpl).toHaveBeenLastCalledWith(
+      new URL('http://127.0.0.1:43127/v1/package-provisioning/operations/' + operationId + '/commit'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ approval: { challenge, operationDigest: 'c'.repeat(64) } }),
+      }),
+    )
+    expect(client.getPendingPackageProvisioningPreview(operationId)).toBeNull()
+    expect(fetchImpl.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/instances/'))).toEqual([])
+  })
+
+  it('discards one-time approval material when the commit outcome cannot be confirmed', async () => {
+    const operationId = '00000000-0000-4000-8000-000000000096'
+    const operation = {
+      id: operationId, state: 'awaiting-approval', contractVersion: '1', definitionId: 'localmcp',
+      sourceRepository: 'Ten-Dark/LocalMCP', releaseTag: 'v1.2.3', version: '1.2.3',
+      target: { os: process.platform, arch: process.arch }, manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64), capabilities: [], permissions: [], operationDigest: 'c'.repeat(64),
+      approval: { challenge: 'z'.repeat(43), expiresAt: new Date(Date.now() + 60_000).toISOString() },
+      createdAt: new Date().toISOString(),
+    }
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(response(200, { definitions: [] }))
+      .mockResolvedValueOnce(response(201, { operation }))
+      .mockRejectedValueOnce(new Error('socket hang up'))
+    const client = await createClient(fetchImpl)
+    await client.connect(reference, 'master-password')
+    await client.preparePackageProvisioning({
+      definitionId: 'localmcp', releaseTag: 'v1.2.3', version: '1.2.3', idempotencyKey: 'devkit-intent-00000004',
+    })
+
+    await expect(client.commitPreparedPackageProvisioning(operationId))
+      .rejects.toThrow(/commit was not confirmed/)
+    expect(client.getPendingPackageProvisioningPreview(operationId)).toBeNull()
+
+    const callsAfterUncertainCommit = fetchImpl.mock.calls.length
+    await expect(client.commitPreparedPackageProvisioning(operationId))
+      .rejects.toThrow(/one-time approval is not available/)
+    expect(fetchImpl).toHaveBeenCalledTimes(callsAfterUncertainCommit)
+  })
+
+
+  it('atomically consumes an approval before a concurrent commit can reuse it', async () => {
+    const operationId = '00000000-0000-4000-8000-000000000095'
+    const createdAt = new Date().toISOString()
+    const operation = {
+      id: operationId, state: 'awaiting-approval', contractVersion: '1', definitionId: 'localmcp',
+      sourceRepository: 'Ten-Dark/LocalMCP', releaseTag: 'v1.2.3', version: '1.2.3',
+      target: { os: process.platform, arch: process.arch }, manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64), capabilities: [], permissions: [], operationDigest: 'c'.repeat(64),
+      approval: { challenge: 'q'.repeat(43), expiresAt: new Date(Date.now() + 60_000).toISOString() },
+      createdAt,
+    }
+    const installedOperation = {
+      id: operationId, state: 'installed', definitionId: 'localmcp', sourceRepository: 'Ten-Dark/LocalMCP',
+      releaseTag: 'v1.2.3', version: '1.2.3', target: { os: process.platform, arch: process.arch },
+      manifestSha256: 'a'.repeat(64), archiveSha256: 'b'.repeat(64),
+      createdAt, updatedAt: new Date().toISOString(),
+      result: { packageRef: 'localmcp@1.2.3', fileCount: 1, totalBytes: 512, commitSha: 'd'.repeat(40) },
+    }
+    let resolveCommit!: (value: Response) => void
+    const pendingCommitResponse = new Promise<Response>((resolve) => { resolveCommit = resolve })
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(response(200, { definitions: [] }))
+      .mockResolvedValueOnce(response(201, { operation }))
+      .mockReturnValueOnce(pendingCommitResponse)
+    const client = await createClient(fetchImpl)
+    await client.connect(reference, 'master-password')
+    await client.preparePackageProvisioning({
+      definitionId: 'localmcp', releaseTag: 'v1.2.3', version: '1.2.3', idempotencyKey: 'devkit-intent-00000005',
+    })
+
+    const firstCommit = client.commitPreparedPackageProvisioning(operationId)
+    await Promise.resolve()
+    await expect(client.commitPreparedPackageProvisioning(operationId))
+      .rejects.toThrow(/one-time approval is not available/)
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+
+    resolveCommit(response(200, { operation: installedOperation }))
+    await expect(firstCommit).resolves.toMatchObject({ state: 'installed' })
+  })
+
+  it('disconnect clears pending approval material from the Main Process', async () => {
+    const operationId = '00000000-0000-4000-8000-000000000097'
+    const operation = {
+      id: operationId, state: 'awaiting-approval', contractVersion: '1', definitionId: 'localmcp',
+      sourceRepository: 'Ten-Dark/LocalMCP', releaseTag: 'v1.2.3', version: '1.2.3',
+      target: { os: process.platform, arch: process.arch }, manifestSha256: 'a'.repeat(64),
+      archiveSha256: 'b'.repeat(64), capabilities: [], permissions: [], operationDigest: 'c'.repeat(64),
+      approval: { challenge: 'x'.repeat(43), expiresAt: new Date(Date.now() + 60_000).toISOString() },
+      createdAt: new Date().toISOString(),
+    }
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(response(200, { definitions: [] }))
+      .mockResolvedValueOnce(response(201, { operation }))
+    const client = await createClient(fetchImpl)
+    await client.connect(reference, 'master-password')
+    await client.preparePackageProvisioning({
+      definitionId: 'localmcp', releaseTag: 'v1.2.3', version: '1.2.3', idempotencyKey: 'devkit-intent-00000003',
+    })
+    await client.disconnect()
+    expect(client.getPendingPackageProvisioningPreview(operationId)).toBeNull()
+    await expect(client.commitPreparedPackageProvisioning(operationId)).rejects.toThrow(/one-time approval is not available/)
+  })
+
   it('disconnects by clearing the in-memory token and saved encrypted reference', async () => {
     const client = await createClient(vi.fn().mockResolvedValue(response(200, { definitions: [] })))
     await client.connect(reference, 'master-password')
