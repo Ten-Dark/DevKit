@@ -15,16 +15,20 @@ function fakeChild(output = '', emitSpawn = false) {
   const child = new EventEmitter() as EventEmitter & {
     stdout: PassThrough
     stderr: PassThrough
+    stdio: Array<null | PassThrough>
     kill: ReturnType<typeof vi.fn>
     unref: ReturnType<typeof vi.fn>
   }
+  const control = new PassThrough()
   child.stdout = new PassThrough()
   child.stderr = new PassThrough()
+  child.stdio = [null, null, null, control]
   child.kill = vi.fn()
   child.unref = vi.fn()
   queueMicrotask(() => {
     if (emitSpawn) {
       child.emit('spawn')
+      control.write(JSON.stringify({ type: 'ready', protocolVersion: 1 }) + String.fromCharCode(10))
       return
     }
     if (output) child.stdout.write(output)
@@ -34,6 +38,7 @@ function fakeChild(output = '', emitSpawn = false) {
   })
   return child
 }
+
 
 describe('MultiAggregatorManager', () => {
   let tempDir: string
@@ -104,17 +109,18 @@ describe('MultiAggregatorManager', () => {
 
     expect(started).toMatchObject({
       id: 'multiaggregator',
-      state: 'starting',
+      state: 'running',
       canStart: false,
       canStop: false,
     })
     expect(spawnMock).toHaveBeenCalledTimes(2)
     expect(spawnMock.mock.calls[1][0]).toBe(selectedExecutable)
     expect(spawnMock.mock.calls[1][2]).toMatchObject({
-      detached: true,
+      detached: false,
       windowsHide: false,
       shell: false,
-      stdio: 'ignore',
+      stdio: ['ignore', 'ignore', 'ignore', 'pipe'],
+      env: expect.objectContaining({ DEVKIT_CONTROL_FD: '3' }),
     })
     const appProcess = spawnMock.mock.results[1].value as ReturnType<typeof fakeChild>
     expect(appProcess.unref).toHaveBeenCalledOnce()

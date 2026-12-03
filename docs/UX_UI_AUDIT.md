@@ -76,7 +76,15 @@ The audit scope includes Application Shell, Overview, Services, MCP & Integratio
 - Kept Worker lifecycle actions routed through MCPWorkers API v1.
 - Did not change backend domain models, Runtime adapters, Manager lifecycle or Worker lifecycle.
 
-### P2 — Technical metadata was too prominent
+### P1 — MCPWorkers Tool Router is a separate data-plane resource
+
+**Evidence:** MCPWorkers Tool Router v1 was accepted as a standalone loopback process after the Services Hub slice. It reads Worker metadata through the Manager's read-only API client and routes MCP requests directly to authenticated Worker HTTP endpoints. It is not part of Manager API v1 and does not own Worker lifecycle.
+
+**UX consequence:** the current Services Hub does not yet expose Tool Router status or connection state. When an approved DevKit integration exists, represent Tool Router as a distinct data-plane service inside the MCPWorkers platform group. Do not render it as a Worker Instance or imply that Manager availability proves Router availability. Keep Manager process/connection state, Worker health and Router availability separate.
+
+**Implementation boundary:** no DevKit process launch, caller-token provisioning or MCP client integration is accepted yet. This is a documented follow-up, not a claim that the current UI already supports Tool Router.
+
+
 
 **Evidence:** the primary Worker cards displayed priority and raw capability strings; the Manager panel exposed the full data-root path and API endpoint in its default view.
 

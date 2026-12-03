@@ -6,7 +6,7 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 - [Project Guide](PROJECT_GUIDE.md) — first stop for agents: project map, implementation entry points, status board, documentation navigation and exploration rules.
 
-- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.5.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
+- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.3.3.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
 - [Product Vision](PRODUCT_VISION.md) — product definition, goals, non-goals, principles and UX direction.
 - [UX/UI Audit & Redesign](UX_UI_AUDIT.md) — current implemented-page inventory, confirmed findings, accepted first-slice changes and prioritized remaining backlog.
 - [Roadmap](ROADMAP.md) — delivery stages, priorities, status and stage-entry conditions.
@@ -15,12 +15,12 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 - [Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md) — current platform layers, workspace ownership, lifecycle, security and portability boundaries.
 - [Architecture Decisions](architecture/ARCHITECTURE_DECISIONS.md) — accepted baseline decisions and their rationale.
-- [Formal ADRs](architecture/decisions/) — accepted AI-agent/control-plane, MCPWorkers runtime and multi-AI collective-synthesis/Worker-handoff decisions (ADR-0001–0003).
+- [Formal ADRs](architecture/decisions/) — accepted AI-agent/control-plane, MCPWorkers runtime, multi-AI workflow and Tool Router data-plane decisions (ADR-0001–0004).
 - [Service Intelligence](architecture/SERVICE_INTELLIGENCE.md) — service states, health/readiness, dependencies and orchestration.
 - [MCP & Skills Libraries](architecture/MCP_AND_SKILLS_LIBRARIES.md) — catalogue discovery, provenance, trust and activation boundaries.
-- [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) — Control Plane / Runtime Plane / Consumer Plane contracts and project Agent Profiles.
-- [MCPWorkers Integration](architecture/MCPWORKERS_INTEGRATION.md) — Manager ownership, authenticated API v1 and Worker lifecycle contract.
-- [MCPWorkers MCP Transport Proposal](architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md) — future transport proposal; not an accepted or implemented API v1 capability.
+- [MCPWorkers Integration](architecture/MCPWORKERS_INTEGRATION.md) — Manager ownership, authenticated API v1, Worker lifecycle and the separate Tool Router v1 data plane.
+- [MCPWorkers MCP Transport Proposal](architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md) — future Manager-owned stdio transport for MCP-capable Workers; separate from accepted Tool Router v1 HTTP routing.
+
 - [Inspector](architecture/INSPECTOR.md) — infrastructure observation, project analysis and evidence model.
 - [Windows Process Control](architecture/WINDOWS_PROCESS_CONTROL.md) — native process ownership, Job Object lifecycle and validation.
 - [Stage 0 — Architecture Foundation](architecture/STAGE_0_FOUNDATION.md) — concise historical foundation and acceptance record.

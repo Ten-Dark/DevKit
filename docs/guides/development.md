@@ -64,7 +64,14 @@ npm run build
 npm run package
 ```
 
-build compiles the main/preload TypeScript and builds the renderer. package then packages the already-built application, generates electron-updater latest.yml metadata from the NSIS installer and its blockmap, and validates the resulting ASAR and updater configuration.
+build compiles the main/preload TypeScript, builds the renderer, and bundles the MCPWorkers Manager and Tool Router caller-admin sidecars. Sidecar sources are selected through MCPWORKERS_REPO (default: the sibling ../MCPWorkers checkout); the selected checkout must contain the supported Manager Package Provisioning v1 source and platform/tool-router/src/caller-admin-cli.ts. When another compatible checkout is required, set the path before building:
+
+```powershell
+$env:MCPWORKERS_REPO = 'C:/path/to/compatible/MCPWorkers'
+npm run build
+```
+
+package then packages the already-built application, generates electron-updater latest.yml metadata from the NSIS installer and its blockmap, and validates the resulting ASAR and updater configuration.
 
 Lower-level commands:
 
@@ -82,6 +89,7 @@ Do not invoke dist:from-build manually after changing source files unless npm ru
 - `npm run test:manager-provisioning` — exercises the scoped Manager API v1 provisioning contract and actual PackageInstaller with an isolated synthetic release fixture; verifies inventory, reconciliation and operation persistence after Manager restart.
 - `npm run test:manager-provisioning:real-release` — runs the same API/PackageInstaller flow with the pinned `localmcp-v0.3.10` manifest and archive from `MCPWORKERS_REAL_RELEASE_DIR`; verifies 3,701 files, 17,722,614 unpacked bytes, entrypoint hash, durable `installed` operation after Manager restart and no Worker Instance side effects. Requires `MCPWORKERS_REPO` and `MCPWORKERS_REAL_RELEASE_DIR`.
 - `npm run test:manager-sidecar` — starts an isolated MCPWorkers Manager sidecar with a temporary data root, verifies API v1 readiness and requests graceful shutdown through the Runtime named pipe using Electron's embedded Node runtime.
+- `npm run test:tool-router-caller-sidecar` — verifies the packaged caller-admin sidecar can create, list and revoke a caller through Electron's embedded Node runtime, and that the issued token is not persisted in plaintext. It uses a disposable data root and never touches the configured Manager.
 - `npm run test:manager-sidecar:packaged` — repeats the same lifecycle test against the unpacked packaged Electron executable. Set `DEVKIT_ELECTRON_EXECUTABLE` to an installed executable to test an NSIS-installed app.
 - Both sidecar tests use a temporary data root and do not touch the user's configured or live MCPWorkers Manager.
 

@@ -12,10 +12,15 @@ import { registerWindowHandlers } from './window.js'
 import { registerXMindHandlers } from './xmind.js'
 import { registerProjectMarkdownHandlers } from './project-markdown.js'
 import { registerUpdaterHandlers, startPeriodicCheck, stopPeriodicCheck } from './updater/index.js'
-import { bootstrapWorkspace } from './workspace.js'
+import { bootstrapWorkspace, resolveWorkspacePaths } from './workspace.js'
 import { RuntimeCore } from './core/runtime-core.js'
 import { registerRuntimeHandlers } from './core/runtime-ipc.js'
+import { AgentProfileStore } from './agent-profile-store.js'
+import { registerAgentProfileHandlers } from './agent-profile-ipc.js'
+import { ToolRouterCallerSecretStore } from './security/tool-router-caller-secret-store.js'
+import { ToolRouterCallerCli, ToolRouterCallerProvisioner } from './integrations/tool-router-caller-provisioner.js'
 import { McpHubManager } from './mcp/mcp-hub.js'
+
 import { WindowsProcessControlProvider } from './core/windows-process-control-provider.js'
 import { registerMcpHandlers } from './mcp/mcp-ipc.js'
 import { LocalIntegrationsManager } from './integrations/local-integrations.js'
@@ -85,10 +90,10 @@ if (!hasSingleInstanceLock) {
       console.error('  Error: ' + String(err))
     }
   }
-
   app.whenReady().then(async () => {
     try {
       await bootstrapWorkspace()
+      const agentProfileStore = new AgentProfileStore(path.join(resolveWorkspacePaths().config, 'agent-profiles.json'))
       await migrateLegacySettings()
       const runtime = new RuntimeCore()
       await runtime.initialize()
@@ -100,7 +105,7 @@ if (!hasSingleInstanceLock) {
       const localIntegrations = new LocalIntegrationsManager()
       const multiAggregator = new MultiAggregatorManager()
       await Promise.all([localIntegrations.initialize(), multiAggregator.initialize()])
-      registerLocalIntegrationHandlers(localIntegrations, multiAggregator)
+
 
       const storage = new ObsidianVaultStorageProvider()
       secretProviders = new SecretProviderRegistry()
@@ -141,6 +146,31 @@ if (!hasSingleInstanceLock) {
             path.join(app.getPath('home'), 'Projects', 'MCPWorkers', '.mcpworkers'),
           ].filter((candidate): candidate is string => Boolean(candidate))
       await mcpWorkersManagerConfig.initialize(managerDataRootCandidates)
+      const toolRouterCallerSecrets = new ToolRouterCallerSecretStore(
+        path.join(app.getPath('userData'), 'tool-router-caller-secrets.json'),
+      )
+      const toolRouterCallerEntryPath = app.isPackaged
+        ? path.join(process.resourcesPath, 'mcpworkers-tool-router', 'main.js')
+        : path.join(app.getAppPath(), 'dist-electron', 'mcpworkers-tool-router', 'main.js')
+      const toolRouterCallerProvisioner = new ToolRouterCallerProvisioner(
+        new ToolRouterCallerCli({
+          entryPath: toolRouterCallerEntryPath,
+          getDataRoot: () => mcpWorkersManagerConfig?.getDataRoot() ?? null,
+        }),
+        toolRouterCallerSecrets,
+      )
+      registerAgentProfileHandlers(agentProfileStore, toolRouterCallerProvisioner)
+      registerLocalIntegrationHandlers(localIntegrations, multiAggregator, async (projectRoot, profileId) => {
+        const profile = await agentProfileStore.getProjectProfile(projectRoot, profileId)
+        if (!profile || !profile.allowedModes.includes('code') || !profile.toolRouterCallerSecretRefId) {
+          throw new Error('A Code Mode Agent Profile with a provisioned Tool Router caller is required.')
+        }
+        await toolRouterCallerProvisioner.provision(profile)
+        return {
+          endpoint: 'http://127.0.0.1:43128/mcp',
+          callerToken: await toolRouterCallerProvisioner.resolveForAggregator(profile.toolRouterCallerSecretRefId),
+        }
+      })
       mcpWorkersManagerRuntime = new McpWorkersManagerRuntime({
         processManager: runtime.processManager,
         client: mcpWorkersClient,

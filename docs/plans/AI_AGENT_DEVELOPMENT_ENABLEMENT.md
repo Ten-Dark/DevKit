@@ -1,11 +1,17 @@
 # AI Agent Development Enablement — Task Plan
 
 **Parent capability:** Stage 5 — Developer Workflow
-**Status:** Planned; the current DevKit implementation does not yet satisfy this plan.
+**Status:** Partially implemented. MCPWorkers Tool Router v1 is merged (PR #31), the host caller-admin/data-root contract is merged (PR #32), and dedicated Manager credential resolution is merged in MCPWorkers PR #34. The Aggregator's profile-scoped MCP client and inherited control-pipe endpoint are merged on `main` (PR #3). DevKit Agent Profile schema/store is merged (PR #33), project-scoped CRUD IPC/preload integration is merged (PR #35), and caller provisioning plus the DevKit-to-Aggregator Main Process bridge are merged (PR #36/#37). An isolated cross-repository fixture E2E verifies the authenticated path through the real Tool Router service and Aggregator MCP client. The Tool Router now fails closed unless the active `tool-router-read` Manager client has exactly `workers.read` and its token resolves through an explicit KeePassXC Secret Provider reference. Local interactive KeePassXC provisioning/reference mapping is still pending, as are Renderer profile UX, lifecycle migration, live authenticated DeepSeek Worker pilot and complete execution handoff.
+
 **Architecture:** [AI Agent Development Infrastructure](../architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md)
-**MCP transport proposal:** [MCPWorkers MCP Transport](../architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md)
+
+**MCP transport boundary:** [MCPWorkers Integration](../architecture/MCPWORKERS_INTEGRATION.md)
+
+**Future stdio transport:** [MCPWorkers MCP Transport Proposal](../architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md)
+
 **First Skill draft:** [Feature-ADR](../../skills/feature-adr/SKILL.md)
-**Decisions:** [ADR-0001](../architecture/decisions/ADR-0001-devkit-agent-control-plane.md); [ADR-0002](../architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md); [ADR-0003](../architecture/decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md)
+
+**Decisions:** [ADR-0001](../architecture/decisions/ADR-0001-devkit-agent-control-plane.md); [ADR-0002](../architecture/decisions/ADR-0002-mcpworkers-only-local-mcp-runtime.md); [ADR-0003](../architecture/decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md); [ADR-0004](../architecture/decisions/ADR-0004-mcpworkers-tool-router-data-plane.md)
 
 ## Delivery boundary
 
@@ -18,8 +24,8 @@ The implementation should be delivered as one useful vertical slice at a time. D
 | ID | Priority | Task | Dependencies | Acceptance evidence |
 |---|---|---|---|---|
 | DAI-00 | P0 | Publish architecture decision, master-source update, templates and this task plan | None | Reviewed docs committed; source replacement instructions provided |
-| DAI-01 | P0 | Define and verify the MCPWorkers-managed MCP transport contract for the required tool-call path | Stage 2 acceptance; MCPWorkers API v1 and Worker Contract | Versioned contract plus integration evidence for MCP initialize, tool discovery/calls, cancellation and session cleanup through a Manager-owned runtime; no LocalMCP dependency |
-| DAI-02 | P0 | Define project Agent Profile schema and lifecycle states | DAI-01 | Versioned schema, migration policy, required/optional capabilities, client targets, validation and secret-reference rules |
+| DAI-01 | P0 | Complete the MCPWorkers Tool Router v1 consumer contract and authenticated Worker pilot; retain a separate stdio design path where required | Stage 2 acceptance; MCPWorkers Tool Router v1 and host caller-admin/data-root contract (PR #31/#32), Manager credential resolution (PR #34) | **Partially implemented:** Aggregator client and inherited control-pipe endpoint are merged; DevKit provisions/revokes unique profile-scoped callers, stores tokens encrypted with OS safeStorage, and issues read-only allowlists. The DevKit → Aggregator → actual MCPWorkers Tool Router → fixture Worker E2E passes: authenticated discovery, authorized call, denied call, durable audit and session cleanup. PR #34 resolves the Manager token only from the dedicated `tool-router-read` client with exactly `workers.read` through an explicit KeePassXC Secret Provider reference. The local interactive KeePassXC setup is pending and the Tool Router correctly fails closed until provisioned. Still required: live authenticated DeepSeek Worker E2E for discovery, calls, cancellation, timeout, bounded results and lifecycle. Stdio-backed servers remain on the separate Manager-owned proposal; no LocalMCP dependency |
+| DAI-02 | P0 | Define project Agent Profile schema and lifecycle states | DAI-01 contract | **Foundation merged:** DevKit PR #33 adds strict schema v1 and bounded project-scoped persistence. **IPC slice implemented:** project-scoped CRUD handlers and typed preload API (PR #35). **Caller security slice implemented:** Main Process provisioning/revocation, OS-backed encrypted token storage, sanitized summary IPC and Main Process-to-Aggregator control pipe; initial allowlists are read-only. Still required: explicit lifecycle/migration states and profile selection UX |
 | DAI-03 | P0 | Implement project context standards: AGENTS.md bootstrap/merge, ADR template, source hierarchy and Change-Scoped Development workflow | DAI-02 | Existing user edits are preserved; generated updates are diffable; a sample project passes the workflow |
 | DAI-04 | P1 | Build the first useful DevKit control-plane vertical slice: browse/review MCP and Skills, assign an Agent Profile, validate prerequisites and show actual runtime state | DAI-01, DAI-02 | One project profile can be reviewed and activated through supported APIs; install/enable/start remain explicit |
 | DAI-05 | P1 | Integrate CodeGraph as the first structural code-index MCP | DAI-01, DAI-04 | A representative large project can answer symbol/dependency/impact queries; index freshness and repository ignore boundaries are verified |
@@ -36,15 +42,16 @@ Priorities indicate product sequence, not permission to skip dependencies or cur
 
 ## Detailed work packages
 
-### DAI-01 — MCPWorkers transport contract
+### DAI-01 — Tool Router consumer contract and Worker pilot
 
-- Inspect the public MCPWorkers API v1, Worker Contract, Manager adapter registry, and DevKit's existing scoped-client implementation.
-- Confirm the current external client permissions: read, health, and explicit lifecycle. Registry mutation, package installation, configuration mutation, and credential administration are not available to the current DevKit client scopes.
-- Confirm that capability matching is candidate selection only and does not forward MCP tool traffic.
-- Do not inspect, configure, start, stop, update, uninstall, or otherwise interact with LocalMCP, LocalMCP-Tunnel, or any UserProfile-linked LocalMCP configuration. They are explicitly outside this implementation.
-- Record the current gap: API v1 is a Worker control plane, not a generic MCP gateway; it has no documented MCP session/transport endpoint for forwarding initialize, tools/list, tools/call, cancellation, and session cleanup.
-- Define a narrow, versioned MCPWorkers-owned transport contract with project scoping, authentication, capability declarations, bounded resources, and sanitized diagnostics. Do not write to Manager private files or bypass its adapters.
-- Do not start/stop existing live Workers during read-only discovery or change their state as part of contract design.
+- The baseline is accepted: MCPWorkers Public API v1 remains the Worker control plane; Tool Router v1 is a separate loopback MCP data-plane process for already-running, explicitly declared, authenticated Worker HTTP endpoints.
+- Tool Router reads Worker metadata through a dedicated Manager external client scoped to `workers.read`; it connects directly to Worker endpoints and does not ask Manager to relay MCP messages.
+- The trusted Main Process-to-Aggregator bridge is implemented: DevKit resolves the profile caller token in Main Process and sends it through an inherited duplex pipe; Renderer receives only project/profile IDs and sanitized tool metadata.
+- An isolated cross-repository fixture E2E uses the actual MCPWorkers Tool Router service and Aggregator MCP client. It verifies authenticated discovery, authorized call, denied call without Worker dispatch, durable audit, sanitized results and session cleanup. Run after building the DevKit, MCPWorkers Tool Router and Aggregator TypeScript outputs: set MCPWORKERS_REPO and AGGREGATOR_REPO, then execute `npm run test:agent-tool-router-e2e` from DevKit.
+- MCPWorkers PR #34 resolves the Tool Router Manager token from the dedicated `tool-router-read` client with exactly `workers.read`, through an explicit KeePassXC Secret Provider reference. Local interactive KeePassXC provisioning is still required: run the documented `mcpworkers client create` and `mcpworkers credential set` commands in an interactive Worker Manager terminal. The Router fails closed before binding its listener if this reference is absent.
+- Still required: a live authenticated DeepSeek Worker pilot and production E2E for cancellation, timeouts, bounded results and lifecycle. Tool Router v1 does not launch or manage Worker processes and does not support generic stdio-server provisioning. If CodeGraph requires stdio execution, continue the separate Manager-owned stdio transport proposal; do not launch it directly from DevKit.
+
+- DevKit remains the user-facing Control Plane and must not read private Manager files, bypass adapters, or modify existing LocalMCP / LocalMCP-Tunnel user workflows.
 
 ### DAI-02 — Agent Profile contract
 

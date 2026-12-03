@@ -13,6 +13,11 @@ const managerRepository = path.resolve(
 );
 const managerRoot = path.join(managerRepository, 'platform', 'worker-manager');
 const managerEntry = path.join(managerRoot, 'src', 'cli.ts');
+const toolRouterRoot = path.join(managerRepository, 'platform', 'tool-router');
+const toolRouterPackagePath = path.join(toolRouterRoot, 'package.json');
+const toolRouterEntry = path.join(toolRouterRoot, 'src', 'caller-admin-cli.ts');
+const toolRouterOutputDirectory = path.join(repositoryRoot, 'dist-electron', 'mcpworkers-tool-router');
+const toolRouterOutputFile = path.join(toolRouterOutputDirectory, 'main.js');
 const outputDirectory = path.join(repositoryRoot, 'dist-electron', 'mcpworkers-manager');
 const outputFile = path.join(outputDirectory, 'manager.mjs');
 
@@ -72,6 +77,17 @@ async function main() {
 
   const managerRequire = createRequire(packagePath);
   const { build } = managerRequire(managerRequire.resolve('esbuild'));
+  let toolRouterPackage;
+  try {
+    toolRouterPackage = JSON.parse(await fs.readFile(toolRouterPackagePath, 'utf8'));
+  } catch {
+    throw new Error('MCPWorkers Tool Router source was not found in the selected MCPWorkers repository.');
+  }
+  if (toolRouterPackage.name !== '@mcpworkers/tool-router') {
+    throw new Error('The selected MCPWorkers source does not contain the supported Tool Router package.');
+  }
+  const toolRouterStat = await fs.stat(toolRouterEntry);
+  if (!toolRouterStat.isFile()) throw new Error('MCPWorkers Tool Router CLI entrypoint is missing.');
 
   await fs.rm(outputDirectory, { recursive: true, force: true });
   await fs.mkdir(outputDirectory, { recursive: true });
@@ -117,9 +133,31 @@ async function main() {
     throw new Error('MCPWorkers Manager sidecar bundle is missing or unexpectedly small.');
   }
 
+  await fs.rm(toolRouterOutputDirectory, { recursive: true, force: true });
+  await fs.mkdir(toolRouterOutputDirectory, { recursive: true });
+  await build({
+    entryPoints: [toolRouterEntry],
+    bundle: true,
+    packages: 'bundle',
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    outfile: toolRouterOutputFile,
+    sourcemap: false,
+    minify: false,
+    legalComments: 'none',
+    logLevel: 'warning',
+  });
+
+  const toolRouterOutputStat = await fs.stat(toolRouterOutputFile);
+  if (!toolRouterOutputStat.isFile() || toolRouterOutputStat.size < 50_000) {
+    throw new Error('MCPWorkers Tool Router sidecar bundle is missing or unexpectedly small.');
+  }
+
   process.stdout.write(
     'Built MCPWorkers Manager ' + managerPackage.version +
-    ' sidecar (' + outputStat.size + ' bytes) from ' + managerRepository + '.\n',
+    ' sidecar (' + outputStat.size + ' bytes) and Tool Router ' + toolRouterPackage.version +
+    ' caller CLI (' + toolRouterOutputStat.size + ' bytes) from ' + managerRepository + '.\n',
   );
 }
 

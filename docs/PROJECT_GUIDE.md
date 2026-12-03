@@ -2,7 +2,7 @@
 
 **Status:** Maintained navigation and project-context index
 
-**Last reviewed:** 2026-12-02
+**Last reviewed:** 2026-12-03
 
 **Audience:** Future AI agents, developers, reviewers and maintainers
 
@@ -15,7 +15,7 @@
 For a normal task, use this sequence:
 
 1. Read this guide.
-2. Read [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.2.5.md) for cross-project invariants.
+2. Read [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.3.3.md) for cross-project invariants.
 3. Read the one specialist document linked from the relevant section below.
 4. Inspect the specific implementation entry points and tests named in this guide.
 5. Check the current Git diff/status before editing; preserve unrelated user changes.
@@ -32,23 +32,23 @@ DevKit coordinates specialist tools; it is not intended to reimplement them.
 | System | Primary responsibility | Current relationship |
 |---|---|---|
 | **DevKit** | User-facing workspace and long-term control plane: projects, profiles, approvals, service visibility and integrations | Owns workspace UX and configuration intent |
-| **MCPWorkers** | Worker definitions, installation, configuration, lifecycle, health and (planned) MCP tool data plane | Sole target local MCP runtime for new integrations |
+| **MCPWorkers** | Worker definitions, installation, configuration, lifecycle, health and the separate Tool Router v1 HTTP data plane | Sole target local MCP runtime for new integrations; Manager remains control plane |
 | **Multi-AI Aggregator** | Browser-connected AI providers, multi-model requests and response synthesis | Separate application; DevKit integration is currently launch-oriented |
 | **Zen Extension** | Browser-side adapter for supported web-chat sessions | Connects browser sessions to Multi-AI Aggregator; not an MCP runtime |
 | **Existing LocalMCP / LocalMCP Tunnel environment** | Existing user-owned tooling and workflows | Explicitly out of scope for changes to this architecture; do not inspect, reconfigure, restart, migrate or remove it |
 
-### Target responsibility split (proposed, not fully implemented)
+### Target responsibility split (partially implemented)
 
 - **DevKit — Control Plane:** owns user-facing configuration, project Agent Profiles, approvals, policy intent, service visibility and lifecycle coordination through supported APIs.
 - **Multi-AI Aggregator — Intelligence / Orchestration Plane:** owns provider sessions, parallel model reasoning, critique, synthesis, task state and the agent-side MCP client/tool loop.
-- **MCPWorkers — Runtime / MCP Data Plane:** owns Worker processes and exposes approved MCP capabilities through a separately versioned, authenticated transport.
+- **MCPWorkers — Runtime / MCP Data Plane:** owns Worker lifecycle and the separate Tool Router v1 process for authenticated loopback HTTP Worker endpoints. The Manager remains the control plane; Tool Router does not manage Worker processes. A Manager-owned stdio transport remains future work.
 - **Zen Extension — Browser Adapter:** carries requests and responses between supported browser chats and the Aggregator. It does not execute local tools or receive Manager root credentials.
 
-This split is a target architecture under documentation/design work. Do not describe the proposed MCP Gateway or automated tool loop as implemented.
+This split is partially implemented: Manager/Worker control-plane integration is accepted, Tool Router v1 is implemented as a separate HTTP data plane, and the Aggregator client plus DevKit profile-scoped caller bridge have passed isolated cross-repository fixture E2E. The Tool Router's dedicated Manager read credential still requires interactive KeePassXC provisioning; the live authenticated DeepSeek Worker pilot remains pending. Do not describe the complete automated tool loop or stdio-backed CodeGraph transport as implemented.
 
 ## 3. What is implemented today
 
-The status below is based on the implementation paths and contracts inspected during the 2026-11-30 architecture review, with the F-09 implementation and local acceptance results updated on 2026-12-01. The owning source and tests remain the final authority.
+The status below is based on implementation paths, public contracts and automated acceptance evidence inspected through 2026-12-02. The owning source and tests remain the final authority.
 
 ### DevKit
 
@@ -79,12 +79,14 @@ Relevant documentation:
 - `docs/architecture/WORKER-CONTRACT-v1.md`
 - `docs/architecture/WORKER-MANAGER-MVP.md`
 - `docs/architecture/INITIAL-WORKER-CAPABILITY-MATRIX.md`
+- `docs/architecture/ADR-015-WORKER-TOOL-ROUTER.md`
+- `platform/tool-router/README.md`
 
 Current Public API v1 is a **Worker control-plane API**. It supports definitions, instances, health, lifecycle, configuration and related management operations under scoped authorization.
 
-**Not implemented in API v1:** a generic MCP endpoint/data plane that forwards MCP initialization, `tools/list`, `tools/call`, cancellation and transport cleanup. Capability matching selects compatible Worker Instances; it does not proxy MCP messages.
+**Separate data-plane implementation:** MCPWorkers Tool Router v1 is accepted as a standalone loopback process. It routes authenticated MCP Streamable HTTP requests to explicitly declared, already-running Worker HTTP endpoints. It is not part of Manager API v1 and does not launch or manage Worker processes. Its Manager read token now comes only from the dedicated `tool-router-read` client with exactly `workers.read`, resolved through an explicit KeePassXC Secret Provider reference. Local interactive client/reference provisioning is pending. The Aggregator consumer and DevKit profile-scoped caller bridge are implemented and fixture-tested; the live authenticated Worker pilot remains open.
 
-The design proposal for this missing capability is in DevKit at [MCPWorkers MCP Transport Proposal](architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md).
+The remaining [Manager-owned stdio transport proposal](architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md) applies to stdio-backed MCP servers such as CodeGraph; it is separate from Tool Router v1.
 
 ### Multi-AI Aggregator
 
@@ -108,7 +110,7 @@ Inspected behavior:
 - Single-task and batch cancellation paths exist.
 - `synthesize()` is a separate operation that sends collected answers to a selected model for synthesis.
 
-**Not established as implemented:** an automatic end-to-end loop that takes a browser task, runs independent multi-model reasoning, synthesizes a plan, discovers and invokes MCP tools, feeds tool results back into the models, and verifies completion. No Aggregator MCP client/tool dispatcher was found in the inspected paths.
+**Not established as implemented:** an automatic end-to-end loop that completes browser-originated multi-model reasoning, synthesis, approved MCP execution, tool-result continuation and final verification. The Aggregator MCP client, profile-scoped Tool Router session handling and DevKit control-pipe bridge are implemented and fixture-tested; the live authenticated Worker pilot and complete Plan/Code orchestration remain open.
 
 ## 4. Authoritative documentation map
 
@@ -116,13 +118,13 @@ Use the owning document; avoid copying its detailed content into this guide.
 
 | Question | Read this source |
 |---|---|
-| What is DevKit and what are its cross-project invariants? | [Master Specification](DEVKIT_MASTER_SPEC_v1.2.5.md) |
+| What is DevKit and what are its cross-project invariants? | [Master Specification](DEVKIT_MASTER_SPEC_v1.3.3.md) |
 | What should the product become and how should it look/behave? | [Product Vision](PRODUCT_VISION.md) |
 | What is implemented, next and deferred? | [Roadmap](ROADMAP.md) |
 | What are the platform layers and ownership boundaries? | [Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md) |
-| Which architecture decisions are accepted or proposed? | [Architecture Decisions](architecture/ARCHITECTURE_DECISIONS.md), [formal ADRs](architecture/decisions/) and the [proposed ADR-0003](architecture/decisions/ADR-0003-multi-ai-orchestration-and-mcp-tool-routing.md) |
-| How does DevKit integrate MCPWorkers Manager? | [MCPWorkers Integration](architecture/MCPWORKERS_INTEGRATION.md) |
-| What is the target MCP transport contract? | [MCPWorkers MCP Transport Proposal](architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md) |
+| Which architecture decisions are accepted or proposed? | [Architecture Decisions](architecture/ARCHITECTURE_DECISIONS.md) and [formal ADRs](architecture/decisions/) |
+| What is the accepted Tool Router v1 boundary? | [ADR-0004](architecture/decisions/ADR-0004-mcpworkers-tool-router-data-plane.md) and [MCPWorkers Integration](architecture/MCPWORKERS_INTEGRATION.md) |
+| What is the future Manager-owned stdio transport proposal? | [MCPWorkers MCP Transport Proposal](architecture/MCPWORKERS_MCP_TRANSPORT_PROPOSAL.md) |
 | What are the MCP/Skills catalogue and trust rules? | [MCP & Skills Libraries](architecture/MCP_AND_SKILLS_LIBRARIES.md) |
 | What are the AI-agent architecture and Agent Profile rules? | [AI Agent Development Infrastructure](architecture/AI_AGENT_DEVELOPMENT_INFRASTRUCTURE.md) |
 | What are the sequenced implementation work packages? | [AI Agent Development Enablement](plans/AI_AGENT_DEVELOPMENT_ENABLEMENT.md) |
@@ -145,28 +147,27 @@ For MCPWorkers implementation details, use the authoritative documents in the MC
 - DevKit MCP Hub connection lifecycle and tool discovery for its existing connection feature.
 - DevKit authenticated integration with MCPWorkers Public API v1 for Manager/Worker control-plane operations.
 - MCPWorkers Manager API v1 for Worker management and lifecycle.
+- MCPWorkers Tool Router v1 accepted as a separate loopback HTTP data plane; 45 local Tool Router tests pass. Manager credential resolution is fail-closed and uses a dedicated read-only external client plus an explicit KeePassXC Secret Provider reference. The Aggregator client and DevKit profile-scoped caller bridge pass fixture E2E; interactive KeePassXC provisioning and a live authenticated Worker pilot remain pending.
 - Aggregator browser-session bridge, multi-model parallel request dispatch, task tracking, cancellation and explicit synthesis operation.
 
 ### In progress — architecture, UX and documentation workstreams
 
 - Workspace Engineering & Optimization phase approved; read-only baseline and evidence-backed review are the next activity. Product feature delivery remains paused until its exit criteria pass. See the [optimization plan](plans/WORKSPACE_ENGINEERING_OPTIMIZATION.md).
 - UX/UI audit and incremental redesign of implemented pages; the first Application Shell and Services Hub slice is implemented, while full-page visual and packaged-app verification remains outstanding.
-- Aligning DevKit, MCPWorkers and Multi-AI Aggregator responsibilities.
-- Specifying the MCPWorkers-owned MCP data plane without duplicating an MCP runtime in DevKit or Aggregator.
-- Defining the Aggregator-to-MCPWorkers client contract and browser-chat tool-use flow.
-- Defining how DevKit becomes the unified control surface for both specialist applications while preserving their independent ownership.
+
+- Live authenticated DeepSeek Worker pilot and production E2E for the existing Aggregator-to-Tool-Router client, including cancellation, bounded results, timeouts and cleanup. Interactive KeePassXC Manager-client provisioning is the immediate prerequisite.
+- Decide whether CodeGraph requires the separate Manager-owned stdio transport proposal.
+- Define DevKit status/approval integration only after the consumer credential and service-lifecycle contracts are accepted.
 
 Documentation updates do not mean the runtime features have been implemented.
 
 ### Planned — not yet implemented / accepted
 
-1. A versioned, Manager-owned MCP transport in MCPWorkers.
-2. Dedicated least-privilege client authorization for tool invocation, project scope and tool allowlists.
-3. An Aggregator MCP client and controlled tool dispatcher that use the MCPWorkers transport.
-4. A browser-adapter/tool-use loop for supported web chats, including structured tool request validation, approval, execution results and continuation.
-5. A multi-model task workflow: independent analysis, critique, synthesis, bounded execution, result review and final report.
-6. DevKit control-plane integration for Aggregator and MCP orchestration: configuration, permissions, service state and task visibility.
-7. A narrow end-to-end pilot (initially read-oriented CodeGraph) before broadening the tool catalogue.
+1. A live authenticated DeepSeek Worker pilot for the existing Aggregator MCP client and per-project/profile caller flow, including cancellation, bounded results, timeouts and cleanup.
+2. Complete DevKit Agent Profile renderer UX, lifecycle states and migrations.
+3. A separate Manager-owned stdio transport for CodeGraph only if the Worker requires stdio process ownership.
+4. A multi-model task workflow: independent analysis, critique, synthesis, bounded execution, result review and final report.
+5. DevKit control-plane integration for Aggregator and MCP orchestration: configuration, permissions, service state and task visibility.
 
 ### Explicitly not part of this workstream
 
@@ -187,8 +188,8 @@ The intended user flow is:
 3. Aggregator obtains independent analyses from the configured model set.
 4. Aggregator synthesizes a plan and records task state.
 5. Aggregator requests the approved tool catalogue/capabilities for the selected project profile.
-6. The Aggregator MCP client calls the MCPWorkers-owned transport using a dedicated scoped credential.
-7. MCPWorkers authenticates and authorizes each request, verifies project/Worker/tool scope, and forwards it to the Manager-owned Worker adapter.
+6. The Aggregator MCP client calls the Tool Router loopback endpoint using a dedicated caller token bound by the consumer to the selected project/profile and its explicit tool allowlist.
+7. Tool Router authenticates the caller, enforces that caller's tool allowlist, obtains read-only Worker metadata from Manager and forwards approved calls to authenticated Worker HTTP endpoints. Manager API remains the control plane; it does not relay MCP messages.
 8. Results return to Aggregator, which may request critique/review or another bounded tool step.
 9. Aggregator returns a consolidated result and execution evidence to the originating chat.
 
@@ -197,14 +198,15 @@ This is a target flow, not current behavior. A browser chat is a user-facing ent
 ## 7. Security and integration invariants
 
 - MCPWorkers Manager remains authoritative for Worker installation, configuration, process identity, lifecycle and health.
-- MCPWorkers Public API v1 remains a control-plane API; the future MCP data plane is a separate versioned contract.
-- Aggregator receives only a dedicated least-privilege client credential, never the Manager root token.
-- Tool authorization is checked on every invocation and includes client, project/profile, Worker Instance, capability and tool allowlist.
+- MCPWorkers Public API v1 remains a control-plane API; Tool Router v1 is a separate loopback data-plane process and not a Manager API route.
+- Tool Router v1 enforces caller identity and per-caller tool allowlists but does not carry a project/profile identity. Until a versioned project-scope contract exists, the consumer must use a separate caller credential and explicit allowlist per project/profile; do not share one caller token across projects.
+- Manager API credentials, Tool Router caller tokens and Worker endpoint bearer credentials are independent and must never be reused across trust boundaries.
 - Browser extension code never receives Manager credentials and cannot directly execute arbitrary local commands.
 - Tool schemas and arguments are validated before dispatch; outputs are bounded and sanitized before being placed into model context.
 - Mutating or high-impact tools require explicit approval according to policy; read-only does not mean unrestricted.
 - Cancellation, timeout, concurrency limits, crash handling and cleanup are end-to-end requirements.
 - No automatic replay of a tool call with an unknown outcome.
+
 - Existing LocalMCP / LocalMCP Tunnel user environment remains untouched.
 - Current repository state and tests outrank this guide. Accepted ADRs outrank proposals. A proposal is never evidence of implementation.
 
