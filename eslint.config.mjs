@@ -90,6 +90,7 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: true,
+        tsconfigRootDir: import.meta.dirname,
       },
     },
     rules: {
@@ -135,6 +136,7 @@ export default tseslint.config(
   {
     ignores: [
       'node_modules/',
+      'worktrees/',
       'dist-electron/',
       'dist-electron-*/',
       'dist/',

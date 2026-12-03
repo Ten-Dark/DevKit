@@ -13,6 +13,9 @@ playwright/.cache/
 .DS_Store
 .vscode/
 
+# Isolated Git worktrees
+worktrees/
+
 # Project-local portable toolchain
 .tools/
 native/**/build/
