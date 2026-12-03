@@ -34,7 +34,6 @@ The broader platform direction is documented in the [Product Vision](docs/PRODUC
 - [Release workflow](docs/guides/releasing.md) — versioning, packaging, CI gates and publication controls.
 - [Dependency security plan](docs/guides/dependency-security-plan.md) — dependency risk assessment and remediation approach.
 - [XMind to Markdown guide](docs/tools/xmind-to-markdown.md) — conversion behavior, limits and safety constraints.
-- [XMind to Markdown guide](docs/tools/xmind-to-markdown.md) — conversion behavior, limits and safety constraints.
 
 ## Use the app
 
