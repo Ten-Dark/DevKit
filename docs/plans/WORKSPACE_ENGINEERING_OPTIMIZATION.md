@@ -112,6 +112,12 @@ This is the current implementation map, not a proposal for a new architecture:
 | W0-18 | P2 — control-channel framing (resolved; Aggregator PR #7 merged) | `ToolRouterControlChannel.onData` previously checked the 64 KiB limit only when no complete newline-delimited message was present. A chunk containing a valid complete request followed by an oversized unterminated fragment could bypass the limit. | Merged [Multi-AI Aggregator PR #7](https://github.com/Ten-Dark/Multi-Ai-Aggregator/pull/7). The remaining partial fragment is checked after complete messages are consumed; oversized input closes the channel. Regression tests cover trailing overflow, unterminated overflow, multiple messages and the exact boundary. PR-local build, typecheck and focused tests passed (6/6 control-channel; 10/10 client). |
 | W0-19 | P2 — cancellation and queue isolation (resolved; Aggregator PR #8 merged) | A global serialized control-channel queue allowed one stalled profile connection or `tools/list` call to block disconnect, status and unrelated profile operations. | Merged [Multi-AI Aggregator PR #8](https://github.com/Ten-Dark/Multi-Ai-Aggregator/pull/8), closing issue #6. Dispatch is bounded (8 active, 64 queued), same-profile operations retain FIFO ordering, disconnect can abort pending initialization/discovery, and `tools/list` has a bounded timeout. PR-local security suite passed (136 tests), typecheck and diff checks passed. |
 
+#### W0-09 progress — 2026-12-03
+
+The MCPWorkers side of the graceful-shutdown contract is implemented in [MCPWorkers PR #43](https://github.com/Ten-Dark/MCPWorkers/pull/43), currently draft and not yet integrated. It adds the optional `DEVKIT_MCPWORKERS_TOOL_ROUTER_SHUTDOWN_PIPE` client handshake (`READY\n` / `shutdown\n`), bounded command validation, fail-closed disconnect handling and service cleanup. Local evidence on the isolated branch: Tool Router type checks passed, 52/52 tests passed and the package build passed. This is not yet end-to-end DevKit acceptance.
+
+Remaining W0-09 work: preserve the existing caller-admin CLI artifact while packaging a separate Router service entrypoint; implement the dedicated DevKit Runtime/adapter and independent process/health/ownership registration; enforce Manager-before-Router startup and Aggregator-session → Router → DevKit-owned Manager shutdown; add development and packaged sidecar smoke tests. Do not treat PR #43 as accepted until it is integrated and the cross-repository checks pass.
+
 ### 3.3 Dependency map and known unknowns
 
 ```text
