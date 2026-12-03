@@ -15,7 +15,7 @@
 For a normal task, use this sequence:
 
 1. Read this guide.
-2. Read [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.3.3.md) for cross-project invariants.
+2. Read [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.3.4.md) for cross-project invariants.
 3. Read the one specialist document linked from the relevant section below.
 4. Inspect the specific implementation entry points and tests named in this guide.
 5. Check the current Git diff/status before editing; preserve unrelated user changes.
@@ -118,7 +118,7 @@ Use the owning document; avoid copying its detailed content into this guide.
 
 | Question | Read this source |
 |---|---|
-| What is DevKit and what are its cross-project invariants? | [Master Specification](DEVKIT_MASTER_SPEC_v1.3.3.md) |
+| What is DevKit and what are its cross-project invariants? | [Master Specification](DEVKIT_MASTER_SPEC_v1.3.4.md) |
 | What should the product become and how should it look/behave? | [Product Vision](PRODUCT_VISION.md) |
 | What is implemented, next and deferred? | [Roadmap](ROADMAP.md) |
 | What are the platform layers and ownership boundaries? | [Architecture Blueprint](architecture/ARCHITECTURE_BLUEPRINT.md) |

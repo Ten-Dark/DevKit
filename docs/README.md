@@ -6,7 +6,7 @@ This directory is the maintained knowledge base for DevKit. Each topic has one a
 
 - [Project Guide](PROJECT_GUIDE.md) — first stop for agents: project map, implementation entry points, status board, documentation navigation and exploration rules.
 
-- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.3.3.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
+- [Master Product & Architecture Specification](DEVKIT_MASTER_SPEC_v1.3.4.md) — compact project brief, cross-domain contracts, current accepted baseline and source-of-truth map.
 - [Product Vision](PRODUCT_VISION.md) — product definition, goals, non-goals, principles and UX direction.
 - [UX/UI Audit & Redesign](UX_UI_AUDIT.md) — current implemented-page inventory, confirmed findings, accepted first-slice changes and prioritized remaining backlog.
 - [Roadmap](ROADMAP.md) — delivery stages, priorities, status and stage-entry conditions.

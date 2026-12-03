@@ -6,14 +6,20 @@ const { spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 
 const repositoryRoot = path.resolve(__dirname, '..');
-const entryPath = path.join(repositoryRoot, 'dist-electron', 'mcpworkers-tool-router', 'main.js');
-
-const electronExecutable = path.join(repositoryRoot, 'node_modules', 'electron', 'dist', 'electron.exe');
+const packaged = process.argv.includes('--packaged');
+const resourceRoot = packaged
+  ? path.join(repositoryRoot, 'dist', 'win-unpacked', 'resources')
+  : path.join(repositoryRoot, 'dist-electron');
+const routerDirectory = path.join(resourceRoot, 'mcpworkers-tool-router');
+const entryPath = path.join(routerDirectory, 'main.js');
+const electronExecutable = packaged
+  ? path.join(repositoryRoot, 'dist', 'win-unpacked', 'Dev Toolbox.exe')
+  : path.join(repositoryRoot, 'node_modules', 'electron', 'dist', 'electron.exe');
 const executablePath = fsSync.existsSync(electronExecutable) ? electronExecutable : process.execPath;
 
 function run(dataRoot, args) {
   const result = spawnSync(executablePath, [entryPath, ...args], {
-    cwd: path.dirname(entryPath),
+    cwd: routerDirectory,
     encoding: 'utf8',
     windowsHide: true,
     timeout: 15_000,
@@ -28,16 +34,16 @@ function run(dataRoot, args) {
     },
   });
   if (result.error || result.status !== 0) {
-    throw new Error('Tool Router caller sidecar command failed: ' + args.slice(0, 2).join(' ') + ': ' + (result.stderr || result.error?.message || 'unknown error'));
+    throw new Error('Tool Router caller sidecar command failed: ' +
+      args.slice(0, 2).join(' ') + ': ' + (result.stderr || result.error?.message || 'unknown error'));
   }
-
   return JSON.parse(result.stdout);
 }
 
 async function main() {
   const entryStat = await fs.lstat(entryPath);
   if (!entryStat.isFile() || entryStat.isSymbolicLink()) {
-    throw new Error('Packaged Tool Router caller sidecar is missing or unsafe.');
+    throw new Error('Tool Router caller sidecar is missing or unsafe.');
   }
 
   const temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'devkit-tool-router-sidecar-'));
@@ -46,9 +52,12 @@ async function main() {
   try {
     await fs.mkdir(dataRoot);
     const created = run(dataRoot, [
-      'caller', 'create',
-      '--id', callerId,
-      '--tools', 'fixture-worker__read',
+      'caller',
+      'create',
+      '--id',
+      callerId,
+      '--tools',
+      'fixture-worker__read',
     ]);
     if (created.callerId !== callerId || typeof created.token !== 'string'
       || !/^mcpwtr_[A-Za-z0-9_-]{43}$/.test(created.token)
@@ -72,13 +81,14 @@ async function main() {
       throw new Error('Tool Router caller sidecar did not confirm revocation.');
     }
 
-    process.stdout.write('Tool Router caller sidecar create/list/revoke passed; token is not persisted in plaintext.\n');
+    process.stdout.write('Tool Router ' + (packaged ? 'packaged' : 'development') +
+      ' caller create/list/revoke passed; token is not persisted in plaintext.' + String.fromCharCode(10));
   } finally {
     await fs.rm(temporaryRoot, { recursive: true, force: true });
   }
 }
 
 main().catch(error => {
-  process.stderr.write((error instanceof Error ? error.message : String(error)) + '\\n');
+  process.stderr.write((error instanceof Error ? error.message : String(error)) + String.fromCharCode(10));
   process.exitCode = 1;
 });
