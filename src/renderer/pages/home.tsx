@@ -187,8 +187,8 @@ export default function Home({ favorites, onToggleFavorite, recents, onSelect, o
           )}
         </section>
       ) : (
-        <div className="flex gap-4">
-          <section className="flex-1">
+        <div className="home-featured-layout">
+          <section>
             <h2 className="section-title">Featured</h2>
             <div className="tools-grid">
               {featured.map((tool) => (
@@ -197,7 +197,7 @@ export default function Home({ favorites, onToggleFavorite, recents, onSelect, o
               ))}
             </div>
           </section>
-          <section className="flex-1">
+          <section>
             <h2 className="section-title">Recent</h2>
             {recentTools.length === 0 ? (
               <div className="empty-state" data-testid="recents-empty">
@@ -206,7 +206,7 @@ export default function Home({ favorites, onToggleFavorite, recents, onSelect, o
                 <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Tools you open will appear here.</span>
               </div>
             ) : (
-              <div className="flex flex-col gap-3" data-testid="recents-list">
+              <div className="recent-tools-list" data-testid="recents-list">
                 {recentTools.map((tool) => (
                   <article key={tool.id} className="tool-card"
                     style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'default' }}>

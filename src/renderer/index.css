@@ -593,8 +593,36 @@ textarea {
 
 .tools-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 16px;
+}
+
+.home-featured-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.home-featured-layout > section {
+  min-width: 0;
+}
+
+.recent-tools-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.recent-tools-list > .tool-card {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .home-featured-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .empty-state {

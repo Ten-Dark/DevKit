@@ -26,16 +26,17 @@ The current implementation is loopback-only and supports authenticated Streamabl
    - per-Worker endpoint bearer credential.
    Never reuse the Manager root token or conflate these credentials.
 6. Tool Router v1 may route only to explicitly declared, eligible, authenticated loopback Worker HTTP endpoints. It is not a remote gateway and does not own Worker process lifecycle.
-7. DevKit must not automatically launch, stop, provision credentials for, or claim lifecycle ownership of Tool Router until a separately accepted process/credential integration contract exists. DevKit UI must not present Tool Router as a Worker Instance or as a Manager API endpoint.
+7. DevKit may supervise a Tool Router process only under the separately accepted [ADR-0005](ADR-0005-devkit-tool-router-runtime.md). That authority is limited to the process DevKit starts and can still verify it owns. It does not grant DevKit authority over Worker lifecycle or MCPWorkers Manager internals. DevKit must not create, rotate, retrieve or pass the raw Manager read credential; the Router resolves its dedicated workers.read credential through the MCPWorkers Secret Provider. DevKit UI must not present Tool Router as a Worker Instance or as a Manager API endpoint.
 8. The future Manager-owned stdio transport proposal remains separate. It is still required for stdio-backed MCP servers such as CodeGraph; Tool Router v1 does not satisfy that process-ownership requirement.
 9. Existing Stage 2 direct MCP connection behavior and existing LocalMCP / LocalMCP-Tunnel user workflows remain unchanged and outside this decision's mutation scope.
 
 ## Consequences
 
 - The Services information architecture must distinguish the MCPWorkers Manager, its managed Worker Instances, and the standalone Tool Router data-plane service. Their status and ownership must not be conflated.
-- Tool Router caller provisioning and secret storage need an explicit, least-privilege client workflow before DevKit or Aggregator can consume it reliably. Because the current caller contract has no project/profile field, consumers must bind a distinct caller credential and allowlist to each project/profile until a scoped contract is added.
+- DevKit's per-profile Tool Router caller provisioning/revocation, OS-backed encrypted token storage and Main Process-to-Aggregator control-pipe delivery are implemented. The separate Tool Router process runtime is governed by ADR-0005 and remains a distinct implementation/acceptance item. Because the current caller contract has no project/profile field, consumers must bind a distinct caller credential and allowlist to each project/profile until a scoped contract is added.
+- The Manager workers.read client and explicit KeePassXC reference remain MCPWorkers-owned setup. DevKit does not receive or store the raw Manager token.
 - Aggregator owns model orchestration and the MCP client/tool loop; MCPWorkers owns Worker lifecycle and the Tool Router security boundary; DevKit owns project profiles, approvals, configuration intent and user-facing visibility.
-- A real authenticated Worker pilot and consumer end-to-end acceptance remain open. Passing fixture tests does not establish production readiness.
+- A real authenticated Worker pilot and live KeePassXC/Manager startup acceptance remain open. Passing fixture tests does not establish production readiness.
 
 ## Normative references
 

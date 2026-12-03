@@ -166,7 +166,7 @@ A reachable API is not presented as proof of authenticated access or healthy Wor
 | P2 | Storage | Provider hierarchy and broader read-only boundaries still need a consistent page-level review | Continue reviewing actual provider contracts and all empty/error states |
 | P2 | Settings | Settings grouping and duplicate configuration surfaces need a focused review | Inventory settings sections and IPC ownership before moving fields |
 | P2 | Global interactions | Command palette, confirmation dialogs, loading and error feedback need cross-page consistency review | Add reusable patterns only where multiple pages demonstrate the same need |
-| P2 | Responsive | Current unit tests do not prove real layout behavior at multiple Electron window sizes | Perform manual or Playwright visual checks at wide, medium and narrow desktop sizes |
+| Resolved (W0-06 visual pass) | Responsive | The prior review had not covered multiple Electron window sizes; W0-06 found a Home recent-list width overflow and a Karakeep header flex-collapse at narrow desktop widths | Added an explicit responsive Home grid/recent-list layout and Karakeep header wrapping; verified the actual Electron window at 800×600, 900×700, 1024×768 and 1280×800 |
 | P3 | Design system | Core CSS variables exist, but semantic status colors and shared layout tokens are not consistently centralized | Consolidate after the state vocabulary and page-level patterns are accepted |
 | P3 | Visual polish | Generic cards have hover treatment even when the card itself is not interactive | Limit hover elevation to interactive cards and controls |
 
@@ -190,7 +190,7 @@ A reachable API is not presented as proof of authenticated access or healthy Wor
 
 Not yet performed:
 - NSIS-installed E2E for this feature branch;
-- manual visual review and screenshot comparison at multiple window sizes;
+- foreground keyboard walkthrough in the packaged Electron app; the renderer-level Playwright pass is recorded below;
 - formal accessibility conformance audit.
 
 No claim of WCAG conformance is made.
@@ -212,7 +212,7 @@ No claim of WCAG conformance is made.
 2. Continue the broader MCP & Integrations and Storage IA review; the ownership, initial-loading and failed-read semantics covered by this slice are resolved.
 3. Consolidate semantic status tokens and reusable interaction patterns based on repeated use.
 4. Review Settings and developer utilities.
-5. Perform multi-size visual, keyboard and packaged-app validation.
+5. Complete packaged-app keyboard validation and formal accessibility review; the W0-06 multi-size visual pass is complete for the reviewed pages.
 6. Update the roadmap only when a bounded UX stage is accepted.
 
 The next changes should continue as small, verified vertical slices. This report is an active audit record; it does not mark the product-wide redesign complete.
@@ -225,4 +225,8 @@ The next changes should continue as small, verified vertical slices. This report
 - MCP & Integrations identifies MCPWorkers ownership narrowly as LocalMCP / LocalMCP Tunnel Worker Instances, while saved connections are explicitly DevKit-managed. Registry, saved-connection and desktop-integration initial loading and failed-read states no longer masquerade as confirmed empty results.
 - No backend contracts, lifecycle operations, data ownership, or service process behavior changed.
 - Verification: Home 17/17 and Services 27/27 focused tests; Storage and MCP & Integrations 26/26; full repository suite 620 passed / 7 skipped; ESLint and TypeScript passed.
-- Still outstanding: destructive-action/error-recovery review across Services, broader MCP & Integrations and Storage IA review, multi-size visual walkthrough, keyboard walkthrough, and formal accessibility conformance audit.
+- W0-06 visual verification: the actual Electron development window was reviewed at 800×600, 900×700, 1024×768 and 1280×800. Home was checked at all four sizes; Services, MCP & Integrations, Storage, Tools and Settings were inspected at the narrow 800×600 size.
+- W0-06 responsive fixes: Home now uses an explicit responsive grid and a dedicated vertical Recent list; tool cards can shrink to the available column width. The Karakeep header wraps its status panel below 900 px so the base URL no longer collapses into a vertical character column.
+- W0-06 renderer keyboard pass (Playwright): Tab moves through the primary navigation in order; Ctrl+K opens the command palette and focuses its search field; Escape closes it. The packaged Electron window was not forced to the foreground for synthetic keyboard input.
+- Additional verification: Home 17/17 and Storage 13/13 focused tests; full `npm run check` passed with ESLint, TypeScript and 626 tests across 60 files (1 skipped). `git diff --check` passed with a line-ending normalization warning only.
+- Still outstanding: destructive-action/error-recovery review across Services, broader MCP & Integrations and Storage IA review, foreground keyboard walkthrough in the packaged app, NSIS-installed E2E and formal accessibility conformance audit.
