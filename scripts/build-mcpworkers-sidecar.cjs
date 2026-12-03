@@ -1,8 +1,8 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createRequire } = require('node:module');
-
 const repositoryRoot = path.resolve(__dirname, '..');
+
 const siblingManagerRepository = path.join(repositoryRoot, '..', 'MCPWorkers');
 const nestedManagerRepository = path.join(repositoryRoot, 'MCPWorkers');
 const managerRepository = path.resolve(
@@ -151,13 +151,91 @@ async function main() {
 
   const toolRouterOutputStat = await fs.stat(toolRouterOutputFile);
   if (!toolRouterOutputStat.isFile() || toolRouterOutputStat.size < 50_000) {
-    throw new Error('MCPWorkers Tool Router sidecar bundle is missing or unexpectedly small.');
+    throw new Error('MCPWorkers Tool Router caller CLI bundle is missing or unexpectedly small.');
+  }
+
+  const toolRouterServiceEntry = path.join(toolRouterRoot, 'src', 'main.ts');
+  const toolRouterServiceOutputFile = path.join(toolRouterOutputDirectory, 'service.mjs');
+  const toolRouterServiceStat = await fs.stat(toolRouterServiceEntry);
+  if (!toolRouterServiceStat.isFile()) {
+    throw new Error('MCPWorkers Tool Router service entrypoint is missing.');
+  }
+  await build({
+    entryPoints: [toolRouterServiceEntry],
+    bundle: true,
+    packages: 'bundle',
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    outfile: toolRouterServiceOutputFile,
+    banner: {
+      js: 'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);',
+    },
+    sourcemap: false,
+    minify: false,
+    legalComments: 'none',
+    logLevel: 'warning',
+  });
+
+  const toolRouterServiceOutputStat = await fs.stat(toolRouterServiceOutputFile);
+  if (!toolRouterServiceOutputStat.isFile() || toolRouterServiceOutputStat.size < 50_000) {
+    throw new Error('MCPWorkers Tool Router service bundle is missing or unexpectedly small.');
+  }
+
+  // The Router dynamically imports three allowlisted Manager runtime modules.
+  // Package the compiled module tree and its only external runtime dependency
+  // so packaged DevKit does not depend on a sibling source checkout.
+  const managerRuntimeOutputDirectory = path.join(repositoryRoot, 'dist-electron', 'mcpworkers-worker-manager-runtime');
+  const managerRuntimeDistOutput = path.join(managerRuntimeOutputDirectory, 'dist');
+  const managerRuntimePackagePath = path.join(managerRuntimeOutputDirectory, 'package.json');
+  const managerDistDirectory = path.join(managerRoot, 'dist');
+  const managerDistStat = await fs.stat(managerDistDirectory).catch(() => null);
+  if (!managerDistStat?.isDirectory()) {
+    throw new Error('MCPWorkers Worker Manager dist is missing. Build platform/worker-manager before packaging Tool Router.');
+  }
+
+  await fs.rm(managerRuntimeOutputDirectory, { recursive: true, force: true });
+  await fs.mkdir(path.join(managerRuntimeDistOutput, 'secrets'), { recursive: true });
+  await fs.writeFile(managerRuntimePackagePath, JSON.stringify({ type: 'module' }, null, 2) + String.fromCharCode(10), 'utf8');
+  for (const moduleBuild of [
+    { entry: path.join(managerDistDirectory, 'paths.js'), output: path.join(managerRuntimeDistOutput, 'paths.js') },
+    { entry: path.join(managerDistDirectory, 'external-clients.js'), output: path.join(managerRuntimeDistOutput, 'external-clients.js') },
+    { entry: path.join(managerDistDirectory, 'secrets', 'manager.js'), output: path.join(managerRuntimeDistOutput, 'secrets', 'manager.js') },
+  ]) {
+    await build({
+      entryPoints: [moduleBuild.entry],
+      bundle: true,
+      packages: 'bundle',
+      platform: 'node',
+      format: 'esm',
+      target: 'node22',
+      outfile: moduleBuild.output,
+      sourcemap: false,
+
+      legalComments: 'none',
+      logLevel: 'warning',
+    });
+  }
+
+  for (const requiredModule of [
+    'paths.js',
+    'external-clients.js',
+    'secrets/manager.js',
+
+  ]) {
+    const requiredPath = path.join(managerRuntimeDistOutput, requiredModule);
+    const requiredStat = await fs.stat(requiredPath).catch(() => null);
+    if (!requiredStat?.isFile()) {
+      throw new Error('Packaged Worker Manager runtime is missing required module: ' + requiredModule);
+    }
   }
 
   process.stdout.write(
     'Built MCPWorkers Manager ' + managerPackage.version +
-    ' sidecar (' + outputStat.size + ' bytes) and Tool Router ' + toolRouterPackage.version +
-    ' caller CLI (' + toolRouterOutputStat.size + ' bytes) from ' + managerRepository + '.\n',
+    ' sidecar (' + outputStat.size + ' bytes), Tool Router ' + toolRouterPackage.version +
+    ' caller CLI (' + toolRouterOutputStat.size + ' bytes) and service (' +
+    toolRouterServiceOutputStat.size + ' bytes), plus Worker Manager runtime modules from ' +
+    managerRepository + '.\n',
   );
 }
 

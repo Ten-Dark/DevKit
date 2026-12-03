@@ -4,6 +4,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { McpWorkersClient } from './integrations/mcpworkers-client.js'
 import { McpWorkersManagerRuntime, MCPWORKERS_MANAGER_SERVICE } from './integrations/mcpworkers-manager-runtime.js'
+import { McpWorkersToolRouterRuntime, MCPWORKERS_TOOL_ROUTER_SERVICE } from './integrations/mcpworkers-tool-router-runtime.js'
+import { createMcpWorkersToolRouterAdapter } from './integrations/mcpworkers-tool-router-adapter.js'
 import { createMcpWorkersManagerAdapter } from './integrations/mcpworkers-manager-adapter.js'
 import { McpWorkersManagerRuntimeConfigStore } from './integrations/mcpworkers-manager-config.js'
 import { createWindow } from './window.js'
@@ -58,6 +60,7 @@ if (!hasSingleInstanceLock) {
   let mcpWorkersCredentialClient: McpWorkersClient | undefined
   let mcpWorkersProvisioningClient: McpWorkersClient | undefined
   let mcpWorkersManagerRuntime: McpWorkersManagerRuntime | undefined
+  let mcpWorkersToolRouterRuntime: McpWorkersToolRouterRuntime | undefined
   let mcpWorkersManagerConfig: McpWorkersManagerRuntimeConfigStore | undefined
   let allowQuitAfterMcpCleanup = false
 
@@ -165,6 +168,15 @@ if (!hasSingleInstanceLock) {
         if (!profile || !profile.allowedModes.includes('code') || !profile.toolRouterCallerSecretRefId) {
           throw new Error('A Code Mode Agent Profile with a provisioned Tool Router caller is required.')
         }
+        if (!mcpWorkersToolRouterRuntime) throw new Error('MCPWorkers Tool Router Runtime is not initialized.')
+        const startupPlan = await runtime.getStartPlan(MCPWORKERS_TOOL_ROUTER_SERVICE.id)
+        if (!startupPlan.canExecute) {
+          throw new Error('Tool Router startup is blocked: ' + startupPlan.blockers.join(' '))
+        }
+        await runtime.executeStartPlan(MCPWORKERS_TOOL_ROUTER_SERVICE.id, startupPlan.toStart)
+        if (mcpWorkersToolRouterRuntime.getState().state !== 'managed') {
+          throw new Error(mcpWorkersToolRouterRuntime.getState().detail)
+        }
         await toolRouterCallerProvisioner.provision(profile)
         return {
           endpoint: 'http://127.0.0.1:43128/mcp',
@@ -246,9 +258,68 @@ if (!hasSingleInstanceLock) {
       } else if (existingManagerService.adapterId !== MCPWORKERS_MANAGER_SERVICE.adapterId) {
         throw new Error('The registered MCPWorkers Manager service uses an incompatible Runtime adapter.')
       }
+      mcpWorkersToolRouterRuntime = new McpWorkersToolRouterRuntime({
+        processManager: runtime.processManager,
+        managerClient: mcpWorkersClient,
+        managerConfig: mcpWorkersManagerConfig,
+        resolveLaunchSpec: async (dataRoot, shutdownPipePath) => {
+          if (process.platform !== 'win32') return null
+
+          const serviceEntry = app.isPackaged
+            ? path.join(process.resourcesPath, 'mcpworkers-tool-router', 'service.mjs')
+            : path.join(app.getAppPath(), 'dist-electron', 'mcpworkers-tool-router', 'service.mjs')
+          const managerRuntimeDirectory = app.isPackaged
+            ? path.join(process.resourcesPath, 'mcpworkers-worker-manager-runtime')
+            : path.join(app.getAppPath(), 'dist-electron', 'mcpworkers-worker-manager-runtime')
+
+          try {
+            const [entryStat, runtimeRootStat, runtimeDistStat, runtimePackageStat, managerPathsStat, managerClientsStat, managerSecretsStat] = await Promise.all([
+              fs.lstat(serviceEntry),
+              fs.lstat(managerRuntimeDirectory),
+              fs.lstat(path.join(managerRuntimeDirectory, 'dist')),
+              fs.lstat(path.join(managerRuntimeDirectory, 'package.json')),
+              fs.lstat(path.join(managerRuntimeDirectory, 'dist', 'paths.js')),
+              fs.lstat(path.join(managerRuntimeDirectory, 'dist', 'external-clients.js')),
+              fs.lstat(path.join(managerRuntimeDirectory, 'dist', 'secrets', 'manager.js')),
+            ])
+            if (!entryStat.isFile() || entryStat.isSymbolicLink()
+              || !runtimeRootStat.isDirectory() || runtimeRootStat.isSymbolicLink()
+              || !runtimeDistStat.isDirectory() || runtimeDistStat.isSymbolicLink()
+              || !runtimePackageStat.isFile() || runtimePackageStat.isSymbolicLink()
+              || !managerPathsStat.isFile() || managerPathsStat.isSymbolicLink()
+              || !managerClientsStat.isFile() || managerClientsStat.isSymbolicLink()
+              || !managerSecretsStat.isFile() || managerSecretsStat.isSymbolicLink()) return null
+
+          } catch {
+            return null
+          }
+
+          return {
+            executablePath: process.execPath,
+            args: [serviceEntry, 'serve'],
+            workingDirectory: path.dirname(serviceEntry),
+            env: {
+              ELECTRON_RUN_AS_NODE: '1',
+              MCPWORKERS_DATA_ROOT: dataRoot,
+              MCPWORKERS_API_URL: 'http://127.0.0.1:43127',
+              MCPWORKERS_TOOL_ROUTER_PORT: '43128',
+              MCPWORKERS_WORKER_MANAGER_RUNTIME_DIR: managerRuntimeDirectory,
+              DEVKIT_MCPWORKERS_TOOL_ROUTER_SHUTDOWN_PIPE: shutdownPipePath,
+            },
+          }
+        },
+      })
+      runtime.adapterRegistry.register(createMcpWorkersToolRouterAdapter(mcpWorkersToolRouterRuntime))
+      const existingToolRouterService = await runtime.registry.get(MCPWORKERS_TOOL_ROUTER_SERVICE.id)
+      if (!existingToolRouterService) {
+        await runtime.registerService(MCPWORKERS_TOOL_ROUTER_SERVICE)
+      } else if (existingToolRouterService.adapterId !== MCPWORKERS_TOOL_ROUTER_SERVICE.adapterId
+        || !existingToolRouterService.dependencies.some(dependency => dependency.serviceId === MCPWORKERS_MANAGER_SERVICE.id && dependency.required)
+        || existingToolRouterService.readinessProbe?.url !== MCPWORKERS_TOOL_ROUTER_SERVICE.readinessProbe?.url) {
+        throw new Error('The registered MCPWorkers Tool Router service uses an incompatible Runtime contract.')
+      }
       registerMcpWorkersHandlers(mcpWorkersClient, {
         credentialClient: mcpWorkersCredentialClient,
-        provisioningClient: mcpWorkersProvisioningClient,
         managerRuntime: mcpWorkersManagerRuntime,
         managerConfig: mcpWorkersManagerConfig,
       })
@@ -292,16 +363,40 @@ if (!hasSingleInstanceLock) {
 
   app.on('before-quit', (event) => {
     stopPeriodicCheck()
-    mcpWorkersClient?.dispose()
-    mcpWorkersCredentialClient?.dispose()
-    mcpWorkersProvisioningClient?.dispose()
-    void secretProviders?.dispose()
     if (allowQuitAfterMcpCleanup) return
     event.preventDefault()
-    void Promise.all([
-      mcpHub?.closeAll() ?? Promise.resolve(),
-      mcpWorkersManagerRuntime?.shutdown() ?? Promise.resolve(),
-    ])
+    void (async () => {
+      try {
+        await mcpHub?.closeAll()
+      } catch (error) {
+        console.error('[DevKit Runtime] Aggregator MCP session cleanup failed:', error)
+      }
+
+      let routerShutdownVerified = true
+      try {
+        const routerState = await mcpWorkersToolRouterRuntime?.shutdown()
+        if (routerState?.state === 'blocked') {
+          routerShutdownVerified = false
+          console.error('[DevKit Runtime] Manager shutdown skipped because Tool Router ownership is unknown:', routerState.detail)
+        }
+      } catch (error) {
+        routerShutdownVerified = false
+        console.error('[DevKit Runtime] Tool Router shutdown failed; Manager was left running:', error)
+      }
+
+      if (routerShutdownVerified) {
+        try {
+          await mcpWorkersManagerRuntime?.shutdown()
+        } catch (error) {
+          console.error('[DevKit Runtime] MCPWorkers Manager shutdown failed:', error)
+        }
+      }
+
+      mcpWorkersClient?.dispose()
+      mcpWorkersCredentialClient?.dispose()
+      mcpWorkersProvisioningClient?.dispose()
+      await secretProviders?.dispose()
+    })()
       .catch((error: unknown) => console.error('[DevKit Runtime] Could not complete managed shutdown:', error))
       .finally(() => {
         allowQuitAfterMcpCleanup = true
