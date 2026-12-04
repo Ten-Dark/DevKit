@@ -118,15 +118,21 @@ export interface McpWorkersPackageProvisioningInput {
 
 
 
+export const MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS = {
+  workerManagement: 'Dev Secrets / MCPWorkers / DevKit',
+  credentials: 'Dev Secrets / MCPWorkers / DevKit Credential Setup',
+  packageProvisioning: 'Dev Secrets / MCPWorkers / DevKit Package Provisioning',
+} as const
+
 export interface McpWorkersClientOptions {
   baseUrl?: string
   timeoutMs?: number
   fetchImpl?: typeof fetch
   secretProviders: SecretProviderRegistry
   storePath: string
+  expectedSecretEntryPath?: string
   secretStore?: OsSecretStore
 }
-
 interface StoredConnection {
   schemaVersion: 1
   baseUrl: string
@@ -315,6 +321,7 @@ export class McpWorkersClient {
   private readonly secretProviders: SecretProviderRegistry
   private readonly storePath: string
   private readonly secretStore: OsSecretStore
+  private readonly expectedSecretEntryPath?: string
   private token: string | null = null
   private secretReference: SecretReference | null = null
   private initialized = false
@@ -328,10 +335,23 @@ export class McpWorkersClient {
       throw new Error('MCPWorkers health timeout must be between 250 and 10000 milliseconds.')
     }
     if (!path.isAbsolute(options.storePath)) throw new Error('MCPWorkers connection store path must be absolute.')
+    if (options.expectedSecretEntryPath !== undefined
+      && (!options.expectedSecretEntryPath.trim() || options.expectedSecretEntryPath.length > 2_048)) {
+      throw new Error('MCPWorkers client KeePassXC entry path is invalid.')
+    }
+    this.expectedSecretEntryPath = options.expectedSecretEntryPath
     this.fetchImpl = options.fetchImpl ?? fetch
     this.secretProviders = options.secretProviders
     this.storePath = path.resolve(options.storePath)
     this.secretStore = options.secretStore ?? new OsSecretStore()
+  }
+
+  private validateConnectionReference(value: unknown): SecretReference {
+    const reference = validateSecretReference(value)
+    if (this.expectedSecretEntryPath && reference.reference.entryPath !== this.expectedSecretEntryPath) {
+      throw new Error('Use the dedicated KeePassXC entry reserved for this MCPWorkers client. Do not reuse the Tool Router, credential or package-provisioning client entry.')
+    }
+    return reference
   }
 
   async initialize(): Promise<void> {
@@ -351,7 +371,7 @@ export class McpWorkersClient {
         throw new Error('Saved MCPWorkers API URL does not match the configured endpoint.')
       }
       const decoded = JSON.parse(this.secretStore.decrypt(parsed.encryptedReference)) as unknown
-      this.secretReference = validateSecretReference(decoded)
+      this.secretReference = this.validateConnectionReference(decoded)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
       this.secretReference = null
@@ -641,7 +661,7 @@ export class McpWorkersClient {
     await this.initialize()
     if (unlockPassword !== undefined && (typeof unlockPassword !== 'string' || !unlockPassword || unlockPassword.length > 4_096
       || /[\r\n\0]/.test(unlockPassword))) throw new Error('KeePassXC master password is invalid.')
-    const reference = validateSecretReference(referenceInput)
+    const reference = this.validateConnectionReference(referenceInput)
     const token = unlockPassword === undefined
       ? await this.secretProviders.resolve(reference)
       : await this.secretProviders.resolve(reference, unlockPassword)

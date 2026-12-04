@@ -35,13 +35,14 @@
     "test:manager-sidecar": "node scripts/test-mcpworkers-sidecar-lifecycle.cjs",
     "test:tool-router-caller-sidecar": "node scripts/test-tool-router-caller-sidecar.cjs",
     "test:tool-router-service-sidecar": "node scripts/test-tool-router-service-sidecar.cjs && node scripts/test-tool-router-service-sidecar.cjs --locked-keepassxc",
-    "test:tool-router-sidecars:packaged": "node scripts/test-tool-router-caller-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged --locked-keepassxc",
     "test:agent-tool-router-e2e": "node scripts/test-agent-tool-router-e2e.mjs",
+    "test:tool-router-sidecars:packaged": "node scripts/test-tool-router-caller-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged --locked-keepassxc",
+    "test:mcpworkers-devkit-client": "node --import ./scripts/register-electron-test-loader.mjs ./scripts/test-mcpworkers-devkit-client.mjs",
     "test:manager-provisioning": "node scripts/run-mcpworkers-provisioning-integration.cjs",
     "test:manager-provisioning:real-release": "node scripts/run-mcpworkers-provisioning-integration.cjs",
     "test:manager-sidecar:packaged": "node scripts/test-mcpworkers-sidecar-lifecycle.cjs --packaged",
     "test:runtime:soak:windows": "node scripts/test-windows-runtime-soak.cjs",
-    "postbuild": "npm run test:tool-router-caller-sidecar && npm run test:tool-router-service-sidecar && npm run test:native:windows"
+    "postbuild": "npm run test:tool-router-caller-sidecar && npm run test:tool-router-service-sidecar && npm run test:mcpworkers-devkit-client && npm run test:native:windows"
   },
   "keywords": [],
   "author": "",

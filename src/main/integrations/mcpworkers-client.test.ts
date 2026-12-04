@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { SecretProviderRegistry } from '../secrets/secret-provider.js'
-import { McpWorkersApiError, McpWorkersClient } from './mcpworkers-client.js'
+import { McpWorkersApiError, McpWorkersClient, MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS } from './mcpworkers-client.js'
 
 const token = 'a'.repeat(64)
 const reference = {
@@ -47,6 +47,7 @@ async function createClient(fetchImpl: typeof fetch, resolveSecret = token) {
     fetchImpl,
     secretProviders,
     storePath: path.join(directory, 'mcpworkers-connection.json'),
+    expectedSecretEntryPath: MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS.workerManagement,
     secretStore: secretStore as never,
   })
 }
@@ -68,6 +69,50 @@ describe('McpWorkersClient', () => {
   it('rejects invalid KeePassXC database paths before invoking the Secret Provider', async () => {
     const client = await createClient(vi.fn().mockResolvedValue(response(200, {})))
     await expect(client.listKeePassEntries('relative.kdbx', 'master-password')).rejects.toThrow(/absolute path/)
+  })
+
+  it('rejects the Tool Router KeePassXC entry for the DevKit management client', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(response(200, { definitions: [] }))
+    const client = await createClient(fetchImpl)
+    const routerReference = {
+      ...reference,
+      reference: { ...reference.reference, entryPath: 'Dev Secrets / MCPWorkers / Tool Router Read' },
+    }
+
+    await expect(client.connect(routerReference, 'master-password')).rejects.toThrow(/dedicated KeePassXC entry/)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('rejects a persisted connection that points at the Tool Router KeePassXC entry', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'devkit-mcpworkers-'))
+    tempDirectories.push(directory)
+    const wrongReference = {
+      ...reference,
+      reference: { ...reference.reference, entryPath: 'Dev Secrets / MCPWorkers / Tool Router Read' },
+    }
+    const secretStore = {
+      encrypt: (value: string) => 'encrypted:' + Buffer.from(value).toString('base64'),
+      decrypt: (value: string) => Buffer.from(value.slice('encrypted:'.length), 'base64').toString('utf8'),
+    }
+    const secretProviders = {
+      resolve: vi.fn().mockResolvedValue(token),
+      clearSession: vi.fn(),
+    } as unknown as SecretProviderRegistry
+    const storePath = path.join(directory, 'mcpworkers-connection.json')
+    await fs.writeFile(storePath, JSON.stringify({
+      schemaVersion: 1,
+      baseUrl: 'http://127.0.0.1:43127',
+      encryptedReference: secretStore.encrypt(JSON.stringify(wrongReference)),
+    }), 'utf8')
+    const client = new McpWorkersClient({
+      secretProviders,
+      storePath,
+      expectedSecretEntryPath: MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS.workerManagement,
+      secretStore: secretStore as never,
+    })
+
+    await expect(client.getConnectionStatus()).resolves.toMatchObject({ state: 'error' })
+    expect(secretProviders.resolve).not.toHaveBeenCalled()
   })
 
   it('requires Worker credential entries to use the same KeePassXC database as the DevKit client token', async () => {
