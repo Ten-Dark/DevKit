@@ -2,7 +2,7 @@ import { app, BrowserWindow } from 'electron'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { McpWorkersClient } from './integrations/mcpworkers-client.js'
+import { McpWorkersClient, MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS } from './integrations/mcpworkers-client.js'
 import { McpWorkersManagerRuntime, MCPWORKERS_MANAGER_SERVICE } from './integrations/mcpworkers-manager-runtime.js'
 import { McpWorkersToolRouterRuntime, MCPWORKERS_TOOL_ROUTER_SERVICE } from './integrations/mcpworkers-tool-router-runtime.js'
 import { createMcpWorkersToolRouterAdapter } from './integrations/mcpworkers-tool-router-adapter.js'
@@ -129,14 +129,17 @@ if (!hasSingleInstanceLock) {
       mcpWorkersClient = new McpWorkersClient({
         secretProviders,
         storePath: path.join(app.getPath('userData'), 'mcpworkers-connection.json'),
+        expectedSecretEntryPath: MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS.workerManagement,
       })
       mcpWorkersCredentialClient = new McpWorkersClient({
         secretProviders,
         storePath: path.join(app.getPath('userData'), 'mcpworkers-credentials-connection.json'),
+        expectedSecretEntryPath: MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS.credentials,
       })
       mcpWorkersProvisioningClient = new McpWorkersClient({
         secretProviders,
         storePath: path.join(app.getPath('userData'), 'mcpworkers-provisioning-connection.json'),
+        expectedSecretEntryPath: MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS.packageProvisioning,
       })
       mcpWorkersManagerConfig = new McpWorkersManagerRuntimeConfigStore(
         path.join(app.getPath('userData'), 'mcpworkers-manager-runtime.json'),
