@@ -63,7 +63,13 @@ function createPasswordPipe(maxOutputBytes: number): Promise<PasswordPipe> {
         fail(new Error('Secure KeePassXC prompt returned an invalid response.'))
         return
       }
-      const password = Buffer.from(encoded, 'base64').toString('utf8')
+      const decoded = Buffer.from(encoded, 'base64')
+      let password: string
+      try {
+        password = decoded.toString('utf8')
+      } finally {
+        decoded.fill(0)
+      }
       if (!password || /[\r\n\0]/u.test(password)) {
         fail(new Error('Secure KeePassXC prompt returned an invalid password value.'))
         return
@@ -144,8 +150,10 @@ export function promptForSecureConsolePassword(options: SecureConsolePromptOptio
         '    $wire = [System.Text.Encoding]::ASCII.GetBytes($payload)',
         '    $pipe.Write($wire, 0, $wire.Length)',
         '    $pipe.Flush()',
-        '  } finally { $pipe.Dispose() }',
+        '  } finally { if ($null -ne $wire) { [Array]::Clear($wire, 0, $wire.Length) }; $pipe.Dispose() }',
         '} finally {',
+        '  if ($null -ne $bytes) { [Array]::Clear($bytes, 0, $bytes.Length) }',
+        '  $plain = $null; $payload = $null; $wire = $null; $bytes = $null',
         '  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)',
         '  $secure.Dispose()',
         '}',

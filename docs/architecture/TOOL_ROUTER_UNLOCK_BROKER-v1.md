@@ -28,7 +28,7 @@ The raw Manager token is resolved by the Worker Manager Secret Provider and reta
 5. The Worker Manager secret module captures the transient pipe and capability values during initialization and immediately deletes them from `process.env`.
 6. The Router requests an unlock only for the exact Worker/credential pair. The request includes its PID, request ID and capability.
 7. A single-use .NET helper creates a current-user-only Windows named pipe, verifies the connecting OS PID with `GetNamedPipeClientProcessId`, and validates the expected PID, capability, request ID and exact credential identity.
-8. DevKit obtains the vault password through a separate secure PowerShell console prompt. It sends the response to the helper through the helper's private stdin channel; the password is not placed in process arguments, ordinary environment configuration, logs, Renderer state or Manager API payloads.
+8. DevKit obtains the vault password through a separate secure PowerShell console prompt. It sends the response to the helper through the helper's private stdin channel; the password is not placed in process arguments, ordinary environment configuration, logs, Renderer state or Manager API payloads. The prompt zeroes the SecureString BSTR and temporary byte arrays; the Node transport zeroes its decoded byte buffer after conversion.
 9. The helper returns the password to the verified Router over the named pipe. Worker Manager passes it to `keepassxc-cli` through stdin and resolves only the configured KeePassXC entry.
 
 ## Security and lifecycle constraints
