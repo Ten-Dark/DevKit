@@ -5,11 +5,13 @@ import path from 'node:path'
 import type { ProcessObservation } from '../core/contracts.js'
 import type { ProcessLaunchSpec, ProcessManager } from '../core/process-manager.js'
 import type { McpWorkersClient } from './mcpworkers-client.js'
+import type { ToolRouterUnlockBroker } from './mcpworkers-tool-router-unlock-broker.js'
 import {
   McpWorkersToolRouterRuntime,
   MCPWORKERS_TOOL_ROUTER_SERVICE,
   type ToolRouterShutdownPipeServer,
 } from './mcpworkers-tool-router-runtime.js'
+
 
 describe('McpWorkersToolRouterRuntime', () => {
   let temporaryRoot: string
@@ -23,6 +25,10 @@ describe('McpWorkersToolRouterRuntime', () => {
   let pipe: ToolRouterShutdownPipeServer & {
     waitForConnection: ReturnType<typeof vi.fn>
     requestShutdown: ReturnType<typeof vi.fn>
+    close: ReturnType<typeof vi.fn>
+  }
+  let unlockBroker: ToolRouterUnlockBroker & {
+    bindRouterPid: ReturnType<typeof vi.fn>
     close: ReturnType<typeof vi.fn>
   }
   let managerClient: { getHealth: ReturnType<typeof vi.fn> }
@@ -71,6 +77,12 @@ describe('McpWorkersToolRouterRuntime', () => {
       }),
       close: vi.fn(async () => undefined),
     }
+    unlockBroker = {
+      path: String.raw`\\.\pipe\devkit-mcpworkers-tool-router-unlock-fixture`,
+      capability: 'c'.repeat(64),
+      bindRouterPid: vi.fn(async () => undefined),
+      close: vi.fn(async () => undefined),
+    }
     managerClient = {
       getHealth: vi.fn(async () => ({
         state: 'reachable',
@@ -92,8 +104,17 @@ describe('McpWorkersToolRouterRuntime', () => {
       processManager: processManager as unknown as Pick<ProcessManager, 'start' | 'stop' | 'getObservation'>,
       managerClient: managerClient as unknown as Pick<McpWorkersClient, 'getHealth'>,
       managerConfig: { getDataRoot: () => temporaryRoot },
-      resolveLaunchSpec: vi.fn(async () => launchSpec),
+      resolveLaunchSpec: vi.fn(async (_dataRoot, shutdownPipePath, unlockPipePath, unlockCapability) => ({
+        ...launchSpec,
+        env: {
+          ...launchSpec.env,
+          DEVKIT_MCPWORKERS_TOOL_ROUTER_SHUTDOWN_PIPE: shutdownPipePath,
+          DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_PIPE: unlockPipePath,
+          DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_CAPABILITY: unlockCapability,
+        },
+      })),
       createShutdownPipe: vi.fn(async () => pipe),
+      createUnlockBroker: vi.fn(async () => unlockBroker),
       fetchImpl: fetchImpl as typeof fetch,
       readinessTimeoutMs: 500,
       readinessPollIntervalMs: 25,
@@ -113,8 +134,11 @@ describe('McpWorkersToolRouterRuntime', () => {
       env: expect.objectContaining({
         MCPWORKERS_DATA_ROOT: temporaryRoot,
         MCPWORKERS_TOOL_ROUTER_PORT: '43128',
+        DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_PIPE: unlockBroker.path,
+        DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_CAPABILITY: unlockBroker.capability,
       }),
     }))
+    expect(unlockBroker.bindRouterPid).toHaveBeenCalledWith(4321)
     expect(pipe.waitForConnection).toHaveBeenCalledWith(500)
     if (state.state !== 'managed') throw new Error('Expected managed Router state.')
     expect(state.pid).toBe(4321)
@@ -181,6 +205,7 @@ describe('McpWorkersToolRouterRuntime', () => {
 
     expect(pipe.requestShutdown).toHaveBeenCalledOnce()
     expect(processManager.stop).not.toHaveBeenCalled()
+    expect(unlockBroker.close).toHaveBeenCalledOnce()
     expect(state.state).toBe('unavailable')
   })
 

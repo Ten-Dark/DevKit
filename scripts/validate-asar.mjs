@@ -198,6 +198,12 @@ function main() {
     exitCode = 1
   } else console.log('✓ Windows credential broker helper present in packaged resources')
 
+  const toolRouterUnlockBrokerPath = path.join(path.dirname(asarPath), 'native', 'DevKit.ToolRouterUnlockBroker.exe')
+  if (!fs.existsSync(toolRouterUnlockBrokerPath) || !fs.statSync(toolRouterUnlockBrokerPath).isFile()) {
+    console.error(`Tool Router unlock broker helper missing from packaged resources: ${toolRouterUnlockBrokerPath}`)
+    exitCode = 1
+  } else console.log('✓ Tool Router unlock broker helper present in packaged resources')
+
   const unpackedRoot = path.join(path.dirname(asarPath), 'app.asar.unpacked')
   const requiredBootstrapRuntime = [
     'dist-electron/main/mcp/stdio-bootstrap.cjs',
