@@ -1,6 +1,6 @@
 # Tool Router KeePassXC Unlock Broker v1
 
-**Status:** Accepted for Windows x64 development and packaged sidecar operation — 2026-12-06.  
+**Status:** Acceptance passed for Windows x64 development and packaged sidecar operation — 2026-12-06; DevKit PR #45 and MCPWorkers PR #49 are open for integration.
 **Scope:** DevKit-owned MCPWorkers Tool Router Runtime (W0-09).
 
 ## Purpose
