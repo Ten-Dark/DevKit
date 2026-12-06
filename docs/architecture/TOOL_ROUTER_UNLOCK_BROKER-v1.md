@@ -1,6 +1,6 @@
 # Tool Router KeePassXC Unlock Broker v1
 
-**Status:** W0-09 acceptance passed and integrated through DevKit PR #45 and MCPWorkers PR #49. Capability TTL hardening is locally implemented and tested; integration PR pending.
+**Status:** W0-09 acceptance passed and integrated through DevKit PR #45 and MCPWorkers PR #49. Capability TTL hardening is integrated through DevKit PR #46.
 **Scope:** DevKit-owned MCPWorkers Tool Router Runtime (W0-09).
 
 ## Purpose
