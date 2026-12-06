@@ -52,6 +52,8 @@ describe('promptForSecureConsolePassword', () => {
     expect(script).toContain('NamedPipeClientStream')
     expect(script).toContain(pipe.path)
     expect(script).toContain('ZeroFreeBSTR')
+    expect(script).toContain('[Array]::Clear($bytes, 0, $bytes.Length)')
+    expect(script).toContain('$plain = $null')
     expect(JSON.stringify(args)).not.toContain('пароль')
 
     const password = 'māster 密码 123'

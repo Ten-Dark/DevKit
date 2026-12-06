@@ -6,12 +6,13 @@
   "main": "dist-electron/main/main.js",
   "scripts": {
     "preinstall": "node scripts/check-node-version.cjs",
-    "pretest": "npm run build:credential-broker",
+    "pretest": "npm run build:credential-broker && npm run build:tool-router-unlock-broker",
     "build:credential-broker": "dotnet publish native/windows-credential-broker/DevKit.CredentialBroker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o resources/native",
-    "dev": "npm run build:credential-broker && node scripts/start-dev.mjs",
+    "build:tool-router-unlock-broker": "dotnet publish native/windows-tool-router-unlock-broker/DevKit.ToolRouterUnlockBroker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o resources/native",
+    "dev": "npm run build:credential-broker && npm run build:tool-router-unlock-broker && node scripts/start-dev.mjs",
     "cli": "node scripts/devkit-cli.mjs",
     "dev:renderer": "vite",
-    "build": "npm run build:credential-broker && tsc && node scripts/build-stdio-bootstrap.cjs && tsc --target ES2022 --module commonjs --moduleResolution node --outDir dist-electron/preload-cjs --skipLibCheck --esModuleInterop --types node,electron src/preload/preload.ts && node scripts/rename-preload.mjs && node scripts/build-windows-native.cjs && vite build && node scripts/build-mcpworkers-sidecar.cjs",
+    "build": "npm run build:credential-broker && npm run build:tool-router-unlock-broker && tsc && node scripts/build-stdio-bootstrap.cjs && tsc --target ES2022 --module commonjs --moduleResolution node --outDir dist-electron/preload-cjs --skipLibCheck --esModuleInterop --types node,electron src/preload/preload.ts && node scripts/rename-preload.mjs && node scripts/build-windows-native.cjs && vite build && node scripts/build-mcpworkers-sidecar.cjs",
     "test": "vitest run --maxWorkers=1 --no-file-parallelism --testTimeout=60000",
     "test:e2e:dev": "playwright test tests/e2e/dev.spec.ts tests/e2e/storage-status.spec.ts",
     "test:e2e:packaged": "playwright test tests/e2e/packaged.spec.ts tests/e2e/packaged-provisioning.spec.ts",
@@ -28,16 +29,19 @@
     "verify:local": "npm run check && npm run build",
     "verify:e2e": "npm run test:e2e:dev",
     "test:e2e:updater": "playwright test tests/e2e/updater-lifecycle.spec.ts",
-    "release:check": "npm run check && npm run build && npm run test:e2e:dev && npm run test:manager-sidecar && npm run dist:from-build && npm run validate:asar && npm run test:manager-sidecar:packaged && npm run test:e2e:packaged",
+    "release:check": "npm run check && npm run build && npm run test:e2e:dev && npm run test:manager-sidecar && npm run test:tool-router-unlock-handoff && npm run dist:from-build && npm run validate:asar && npm run test:manager-sidecar:packaged && npm run test:tool-router-unlock-handoff:packaged && npm run test:e2e:packaged",
     "verify:release": "npm run release:check",
     "lint": "eslint .",
     "test:native:windows": "node scripts/test-windows-native.cjs && node scripts/test-windows-native-fault-injection.cjs && node scripts/test-windows-provider-electron.cjs",
     "test:manager-sidecar": "node scripts/test-mcpworkers-sidecar-lifecycle.cjs",
     "test:tool-router-caller-sidecar": "node scripts/test-tool-router-caller-sidecar.cjs",
     "test:tool-router-service-sidecar": "node scripts/test-tool-router-service-sidecar.cjs && node scripts/test-tool-router-service-sidecar.cjs --locked-keepassxc",
+    "test:tool-router-unlock-handoff": "node scripts/test-tool-router-unlock-handoff.mjs",
+    "test:tool-router-unlock-handoff:packaged": "node scripts/test-tool-router-unlock-handoff.mjs --packaged",
     "test:agent-tool-router-e2e": "node scripts/test-agent-tool-router-e2e.mjs",
-    "test:tool-router-sidecars:packaged": "node scripts/test-tool-router-caller-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged --locked-keepassxc",
     "test:mcpworkers-devkit-client": "node --import ./scripts/register-electron-test-loader.mjs ./scripts/test-mcpworkers-devkit-client.mjs",
+    "test:mcpworkers-devkit-client:keepassxc": "node --import ./scripts/register-electron-test-loader.mjs ./scripts/test-mcpworkers-devkit-client.mjs --keepassxc",
+    "test:tool-router-sidecars:packaged": "node scripts/test-tool-router-caller-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged --locked-keepassxc && npm run test:tool-router-unlock-handoff:packaged",
     "test:manager-provisioning": "node scripts/run-mcpworkers-provisioning-integration.cjs",
     "test:manager-provisioning:real-release": "node scripts/run-mcpworkers-provisioning-integration.cjs",
     "test:manager-sidecar:packaged": "node scripts/test-mcpworkers-sidecar-lifecycle.cjs --packaged",
@@ -158,8 +162,13 @@
         "to": "mcpworkers-worker-manager-runtime"
       },
       {
+
         "from": "resources/native/DevKit.CredentialBroker.exe",
         "to": "native/DevKit.CredentialBroker.exe"
+      },
+      {
+        "from": "resources/native/DevKit.ToolRouterUnlockBroker.exe",
+        "to": "native/DevKit.ToolRouterUnlockBroker.exe"
       }
 
     ]

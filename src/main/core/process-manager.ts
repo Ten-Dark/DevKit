@@ -104,6 +104,10 @@ function validateStateDocument(value: unknown): value is ProcessStateDocument {
 }
 
 const MCPWORKERS_MANAGER_BROKER_ENV = new Set(['DEVKIT_MCPWORKERS_SECRET_PIPE', 'DEVKIT_MCPWORKERS_SECRET_CAPABILITY'])
+const MCPWORKERS_TOOL_ROUTER_UNLOCK_ENV = new Set([
+  'DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_PIPE',
+  'DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_CAPABILITY',
+])
 
 function safeEnvironment(overrides: Record<string, string> = {}, serviceId = ''): Record<string, string> {
   const environment: Record<string, string> = {}
@@ -116,9 +120,12 @@ function safeEnvironment(overrides: Record<string, string> = {}, serviceId = '')
       throw new Error(`Invalid environment variable name: ${key}`)
     }
     const isManagerBrokerVariable = serviceId === 'mcpworkers-manager' && MCPWORKERS_MANAGER_BROKER_ENV.has(key)
-    if (/(secret|token|password|credential|api[-_]?key|private[-_]?key)/i.test(key) && !isManagerBrokerVariable) {
+    const isToolRouterUnlockVariable = serviceId === 'mcpworkers-tool-router' && MCPWORKERS_TOOL_ROUTER_UNLOCK_ENV.has(key)
+    if (/(secret|token|password|credential|capability|api[-_]?key|private[-_]?key)/i.test(key)
+      && !isManagerBrokerVariable && !isToolRouterUnlockVariable) {
       throw new Error(`Secret environment variable '${key}' is not allowed before Vault integration.`)
     }
+
     if (typeof value !== 'string' || value.length > 4_096 || value.includes('\0')) {
       throw new Error(`Invalid value for environment variable '${key}'.`)
     }

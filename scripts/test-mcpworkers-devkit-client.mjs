@@ -1,10 +1,13 @@
 import fs from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { randomBytes } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..')
+const useKeePassXC = process.argv.includes('--keepassxc')
 const managerRoot = path.resolve(
   process.env.MCPWORKERS_REPO?.trim() || path.join(repositoryRoot, '..', 'MCPWorkers'),
 )
@@ -22,6 +25,33 @@ async function requireFile(filePath, label) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(message)
+}
+
+function findKeePassCliPath() {
+  return process.env.KEEPASSXC_CLI_PATH?.trim() || [
+    'D:\\programs\\KeePass\\keepassxc-cli.exe',
+    path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'KeePassXC', 'keepassxc-cli.exe'),
+  ].find(candidate => {
+    try { return existsSync(candidate) } catch { return false }
+  })
+}
+
+function runKeePassCli(cliPath, args, input) {
+  const inputBuffer = Buffer.from(input, 'utf8')
+  try {
+    const result = spawnSync(cliPath, args, {
+      input: inputBuffer,
+      encoding: 'utf8',
+      timeout: 15_000,
+      windowsHide: true,
+    })
+    if (result.error || result.status !== 0) {
+      throw new Error('Disposable KeePassXC fixture setup failed (exit ' + String(result.status) + ').')
+    }
+    return result.stdout
+  } finally {
+    inputBuffer.fill(0)
+  }
 }
 
 function expectStatusError(operation, expectedStatus, label) {
@@ -48,6 +78,7 @@ async function main() {
     { AdapterRegistry },
     { WorkerDefinitionSchema, WorkerInstanceSchema },
     { McpWorkersClient, MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS },
+    { KeePassXCProvider },
   ] = await Promise.all([
     importModule(path.join(managerDist, 'api', 'server.js')),
     importModule(path.join(managerDist, 'external-clients.js')),
@@ -55,6 +86,7 @@ async function main() {
     importModule(path.join(managerDist, 'adapters', 'registry.js')),
     importModule(path.join(managerDist, 'contracts.js')),
     importModule(path.join(devkitDist, 'integrations', 'mcpworkers-client.js')),
+    importModule(path.join(devkitDist, 'secrets', 'keepassxc-provider.js')),
   ])
 
   const dataRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'devkit-dsb11-manager-'))
@@ -68,6 +100,7 @@ async function main() {
   let api
   let devkitClient
   let readOnlyClient
+  let keepassxcProvider
 
   const inspect = async () => ({
     installed: true,
@@ -138,7 +171,7 @@ async function main() {
       scopes: client.scopes,
       secretRef: client.secretRef,
     }, client.token)
-    tokenByReference.set(client.secretRef, client.token)
+    if (!useKeePassXC || client.id !== 'devkit') tokenByReference.set(client.secretRef, client.token)
   }
 
   const definition = WorkerDefinitionSchema.parse({
@@ -174,6 +207,26 @@ async function main() {
   })
 
   try {
+    const databasePath = path.join(dataRoot, 'fixture.kdbx')
+    if (useKeePassXC) {
+      const cliPath = findKeePassCliPath()
+      assert(cliPath, 'KeePassXC CLI was not found. Set KEEPASSXC_CLI_PATH to run the real KeePassXC acceptance.')
+      const cliStat = await fs.lstat(cliPath).catch(() => null)
+      assert(cliStat?.isFile() && !cliStat.isSymbolicLink(), 'KeePassXC CLI path is missing or unsafe.')
+      const vaultPassword = 'fixture-only-devkit-master-password'
+      const newline = String.fromCharCode(10)
+      const entryPath = clients.devkit.secretRef.split('/').map(part => part.trim()).filter(Boolean).join('/')
+      runKeePassCli(cliPath, ['db-create', '-p', databasePath], vaultPassword + newline + vaultPassword + newline)
+      let groupPath = ''
+      for (const part of entryPath.split('/').slice(0, -1)) {
+        groupPath = groupPath ? groupPath + '/' + part : part
+        runKeePassCli(cliPath, ['mkdir', databasePath, groupPath], vaultPassword + newline)
+      }
+      runKeePassCli(cliPath, ['add', '-p', databasePath, entryPath], vaultPassword + newline + clients.devkit.token + newline)
+      keepassxcProvider = new KeePassXCProvider({ cliPath })
+      keepassxcProvider.unlockSession(vaultPassword)
+    }
+
     await registry.register(definition, instance)
     const adapters = new AdapterRegistry()
     adapters.register(adapter)
@@ -184,11 +237,16 @@ async function main() {
     const secretProviders = {
       async resolve(secretReference) {
         resolvedReferences.push(secretReference.reference.entryPath)
+        if (useKeePassXC && secretReference.reference.entryPath === clients.devkit.secretRef) {
+          const value = await keepassxcProvider.resolveSecret(secretReference.reference)
+          if (value !== clients.devkit.token) throw new Error('KeePassXC returned an unexpected DevKit client token.')
+          return value
+        }
         const value = tokenByReference.get(secretReference.reference.entryPath)
         if (!value) throw new Error('Disposable Secret Provider reference was not found.')
         return value
       },
-      clearSession() {},
+      clearSession() { keepassxcProvider?.clearSession() },
     }
     const secretStore = {
       encrypt(value) {
@@ -199,7 +257,6 @@ async function main() {
       },
     }
 
-    const databasePath = path.join(dataRoot, 'fixture.kdbx')
     const makeReference = entryPath => ({
       providerId: 'keepassxc',
       reference: { databasePath, entryPath, attribute: 'Password' },
@@ -293,10 +350,11 @@ async function main() {
     const routerReadAfterRevoke = await fetch(baseUrl + '/v1/definitions', { headers: routerHeaders })
     assert(routerReadAfterRevoke.status === 200, 'Revoking the DevKit client affected the separate Tool Router client.')
 
-    process.stdout.write('DSB-11 disposable Manager acceptance passed: separate DevKit identity, dedicated KeePassXC reference, read/health/lifecycle scopes, insufficient-scope denial, immediate revocation, and no Worker mutation on revoke.' + String.fromCharCode(10))
+    process.stdout.write('DSB-11 disposable Manager acceptance passed: separate DevKit identity, dedicated KeePassXC reference, read/health/lifecycle scopes, insufficient-scope denial, immediate revocation, and no Worker mutation on revoke.' + (useKeePassXC ? ' Real KeePassXC CLI resolution was exercised.' : '') + String.fromCharCode(10))
   } finally {
     await devkitClient?.disconnect().catch(() => undefined)
     await readOnlyClient?.disconnect().catch(() => undefined)
+    await keepassxcProvider?.dispose().catch(() => undefined)
     await api?.close().catch(() => undefined)
     await fs.rm(dataRoot, { recursive: true, force: true })
   }

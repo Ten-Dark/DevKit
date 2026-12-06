@@ -6,6 +6,7 @@ import { McpWorkersClient, MCPWORKERS_CLIENT_SECRET_ENTRY_PATHS } from './integr
 import { McpWorkersManagerRuntime, MCPWORKERS_MANAGER_SERVICE } from './integrations/mcpworkers-manager-runtime.js'
 import { McpWorkersToolRouterRuntime, MCPWORKERS_TOOL_ROUTER_SERVICE } from './integrations/mcpworkers-tool-router-runtime.js'
 import { createMcpWorkersToolRouterAdapter } from './integrations/mcpworkers-tool-router-adapter.js'
+import { createMcpWorkersToolRouterUnlockBroker } from './integrations/mcpworkers-tool-router-unlock-broker.js'
 import { createMcpWorkersManagerAdapter } from './integrations/mcpworkers-manager-adapter.js'
 import { McpWorkersManagerRuntimeConfigStore } from './integrations/mcpworkers-manager-config.js'
 import { createWindow } from './window.js'
@@ -265,7 +266,23 @@ if (!hasSingleInstanceLock) {
         processManager: runtime.processManager,
         managerClient: mcpWorkersClient,
         managerConfig: mcpWorkersManagerConfig,
-        resolveLaunchSpec: async (dataRoot, shutdownPipePath) => {
+        createUnlockBroker: async () => {
+          if (process.platform !== 'win32') {
+            throw new Error('MCPWorkers Tool Router unlock handoff is supported only on Windows.')
+          }
+          const helperPath = app.isPackaged
+            ? path.join(process.resourcesPath, 'native', 'DevKit.ToolRouterUnlockBroker.exe')
+            : path.join(app.getAppPath(), 'resources', 'native', 'DevKit.ToolRouterUnlockBroker.exe')
+          const helperStat = await fs.lstat(helperPath)
+          if (!helperStat.isFile() || helperStat.isSymbolicLink()) {
+            throw new Error('The packaged MCPWorkers Tool Router unlock helper is unavailable or unsafe.')
+          }
+          return createMcpWorkersToolRouterUnlockBroker({
+            helperPath,
+            promptForPassword: promptForSecureConsolePassword,
+          })
+        },
+        resolveLaunchSpec: async (dataRoot, shutdownPipePath, unlockPipePath, unlockCapability) => {
           if (process.platform !== 'win32') return null
 
           const serviceEntry = app.isPackaged
@@ -308,6 +325,8 @@ if (!hasSingleInstanceLock) {
               MCPWORKERS_TOOL_ROUTER_PORT: '43128',
               MCPWORKERS_WORKER_MANAGER_RUNTIME_DIR: managerRuntimeDirectory,
               DEVKIT_MCPWORKERS_TOOL_ROUTER_SHUTDOWN_PIPE: shutdownPipePath,
+              DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_PIPE: unlockPipePath,
+              DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_CAPABILITY: unlockCapability,
             },
           }
         },

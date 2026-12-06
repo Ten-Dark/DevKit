@@ -108,6 +108,29 @@ describe('process manager', () => {
     })).rejects.toThrow(/not allowed/)
   })
 
+  it('allows only the dedicated unlock capability variables for the Tool Router process', async () => {
+    const manager = createProcessManager({ stateFilePath })
+    const routerService = { ...service, id: 'mcpworkers-tool-router', name: 'MCPWorkers Tool Router' }
+    const routerEnv = {
+      DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_PIPE: 'fixture-pipe',
+      DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_CAPABILITY: 'b'.repeat(64),
+    }
+    await expect(manager.start(routerService, {
+      ...launchSpec(['-e', 'setInterval(() => {}, 1000)']),
+      env: routerEnv,
+    })).resolves.toMatchObject({ state: 'present', identityVerified: true })
+    const persistedState = await fs.readFile(stateFilePath, 'utf8')
+    expect(persistedState).not.toContain('b'.repeat(64))
+    expect(persistedState).not.toContain('DEVKIT_MCPWORKERS_TOOL_ROUTER_UNLOCK_CAPABILITY')
+    await manager.stop(routerService)
+    await expect(manager.start({ ...routerService, id: 'mcpworkers-manager' }, {
+      ...launchSpec(), env: routerEnv,
+    })).rejects.toThrow(/not allowed/)
+    await expect(manager.start(routerService, {
+      ...launchSpec(), env: { OTHER_CAPABILITY: 'not-allowed' },
+    })).rejects.toThrow(/not allowed/)
+  })
+
   it('does not reattach to or terminate a PID recorded by a previous app session', async () => {
     const firstManager = createProcessManager({ stateFilePath, gracefulStopTimeoutMs: 2_000 })
     const started = await firstManager.start(service, launchSpec())

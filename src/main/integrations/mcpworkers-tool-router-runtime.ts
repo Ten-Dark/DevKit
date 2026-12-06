@@ -6,6 +6,7 @@ import type { ProcessObservation, ServiceDefinition } from '../core/contracts.js
 import type { ProcessLaunchSpec, ProcessManager } from '../core/process-manager.js'
 import type { McpWorkersClient } from './mcpworkers-client.js'
 import type { McpWorkersManagerRuntimeConfigStore } from './mcpworkers-manager-config.js'
+import type { ToolRouterUnlockBroker } from './mcpworkers-tool-router-unlock-broker.js'
 
 export const MCPWORKERS_TOOL_ROUTER_SERVICE: ServiceDefinition = {
   id: 'mcpworkers-tool-router',
@@ -41,8 +42,9 @@ export interface McpWorkersToolRouterRuntimeOptions {
   processManager: Pick<ProcessManager, 'start' | 'stop' | 'getObservation'>
   managerClient: Pick<McpWorkersClient, 'getHealth'>
   managerConfig: Pick<McpWorkersManagerRuntimeConfigStore, 'getDataRoot'>
-  resolveLaunchSpec: (dataRoot: string, shutdownPipePath: string) => Promise<ProcessLaunchSpec | null>
+  resolveLaunchSpec: (dataRoot: string, shutdownPipePath: string, unlockPipePath: string, unlockCapability: string) => Promise<ProcessLaunchSpec | null>
   createShutdownPipe?: () => Promise<ToolRouterShutdownPipeServer>
+  createUnlockBroker: () => Promise<ToolRouterUnlockBroker>
   readinessTimeoutMs?: number
   readinessPollIntervalMs?: number
   shutdownTimeoutMs?: number
@@ -205,6 +207,7 @@ export class McpWorkersToolRouterRuntime {
   private readonly managerConfig: McpWorkersToolRouterRuntimeOptions['managerConfig']
   private readonly resolveLaunchSpec: McpWorkersToolRouterRuntimeOptions['resolveLaunchSpec']
   private readonly createShutdownPipe: () => Promise<ToolRouterShutdownPipeServer>
+  private readonly createUnlockBroker: McpWorkersToolRouterRuntimeOptions['createUnlockBroker']
   private readonly readinessTimeoutMs: number
   private readonly readinessPollIntervalMs: number
   private readonly shutdownTimeoutMs: number
@@ -217,6 +220,7 @@ export class McpWorkersToolRouterRuntime {
     detail: 'MCPWorkers Tool Router has not been started by this DevKit session.',
   }
   private shutdownPipe?: ToolRouterShutdownPipeServer
+  private unlockBroker?: ToolRouterUnlockBroker
   private startedByThisSession = false
   private startPromise?: Promise<McpWorkersToolRouterRuntimeState>
   private shutdownPromise?: Promise<McpWorkersToolRouterRuntimeState>
@@ -227,6 +231,7 @@ export class McpWorkersToolRouterRuntime {
     this.managerConfig = options.managerConfig
     this.resolveLaunchSpec = options.resolveLaunchSpec
     this.createShutdownPipe = options.createShutdownPipe ?? createMcpWorkersToolRouterShutdownPipeServer
+    this.createUnlockBroker = options.createUnlockBroker
     this.readinessTimeoutMs = Math.max(500, options.readinessTimeoutMs ?? 15_000)
     this.readinessPollIntervalMs = Math.max(25, options.readinessPollIntervalMs ?? 250)
     this.shutdownTimeoutMs = Math.max(500, options.shutdownTimeoutMs ?? 8_000)
@@ -266,6 +271,7 @@ export class McpWorkersToolRouterRuntime {
         return this.state
       }
       if (observation.state === 'unobservable' || (observation.state === 'present' && !observation.identityVerified)) {
+        await this.closeUnlockBroker()
         this.state = {
           state: 'blocked',
           ownership: 'none',
@@ -276,8 +282,8 @@ export class McpWorkersToolRouterRuntime {
       this.startedByThisSession = false
       await this.shutdownPipe?.close()
       this.shutdownPipe = undefined
+      await this.closeUnlockBroker()
     }
-
     if (observation.state === 'unobservable' || observation.state === 'present') {
       this.state = {
         state: 'blocked',
@@ -311,11 +317,13 @@ export class McpWorkersToolRouterRuntime {
         return { ...observation, ownership: 'managed' }
       }
       if (observation.state === 'unobservable' || observation.state === 'present') {
+        await this.closeUnlockBroker()
         return { ...observation, ownership: 'unknown', identityVerified: false }
       }
       this.startedByThisSession = false
       await this.shutdownPipe?.close()
       this.shutdownPipe = undefined
+      await this.closeUnlockBroker()
     }
     if (observation.state === 'unobservable' || observation.state === 'present') {
       return { ...observation, ownership: 'unknown', identityVerified: false }
@@ -367,10 +375,21 @@ export class McpWorkersToolRouterRuntime {
     const pipe = await this.createShutdownPipe()
     this.shutdownPipe = pipe
     try {
-      const launchSpec = await this.resolveLaunchSpec(dataRoot, pipe.path)
+      const unlockBroker = await this.createUnlockBroker()
+      this.unlockBroker = unlockBroker
+      const launchSpec = await this.resolveLaunchSpec(
+        dataRoot,
+        pipe.path,
+        unlockBroker.path,
+        unlockBroker.capability,
+      )
       if (!launchSpec) throw new Error('The packaged MCPWorkers Tool Router service entrypoint is unavailable.')
       const process = await this.processManager.start(MCPWORKERS_TOOL_ROUTER_SERVICE, launchSpec)
       this.startedByThisSession = true
+      if (process.state !== 'present' || !process.identityVerified || !process.pid) {
+        throw new Error('Tool Router process ownership could not be verified immediately after launch.')
+      }
+      await unlockBroker.bindRouterPid(process.pid)
       await Promise.all([
         pipe.waitForConnection(this.readinessTimeoutMs),
         this.waitForReadiness(),
@@ -430,6 +449,7 @@ export class McpWorkersToolRouterRuntime {
     if (!this.startedByThisSession) {
       await this.shutdownPipe?.close()
       this.shutdownPipe = undefined
+      await this.closeUnlockBroker()
       return this.state
     }
 
@@ -457,6 +477,7 @@ export class McpWorkersToolRouterRuntime {
         await this.shutdownPipe?.close()
         this.shutdownPipe = undefined
         this.startedByThisSession = false
+        await this.closeUnlockBroker()
         return this.state
       }
     } else if (observation.state === 'unobservable' || observation.state === 'present') {
@@ -468,12 +489,15 @@ export class McpWorkersToolRouterRuntime {
       await this.shutdownPipe?.close()
       this.shutdownPipe = undefined
       this.startedByThisSession = false
+      await this.closeUnlockBroker()
       return this.state
     }
+
 
     await this.shutdownPipe?.close()
     this.shutdownPipe = undefined
     this.startedByThisSession = false
+    await this.closeUnlockBroker()
     this.state = {
       state: 'unavailable',
       ownership: 'none',
@@ -486,6 +510,7 @@ export class McpWorkersToolRouterRuntime {
     if (!this.startedByThisSession) {
       await this.shutdownPipe?.close()
       this.shutdownPipe = undefined
+      await this.closeUnlockBroker()
       return
     }
     try {
@@ -518,6 +543,13 @@ export class McpWorkersToolRouterRuntime {
     await this.shutdownPipe?.close()
     this.shutdownPipe = undefined
     this.startedByThisSession = false
+    await this.closeUnlockBroker()
+  }
+
+  private async closeUnlockBroker(): Promise<void> {
+    const broker = this.unlockBroker
+    this.unlockBroker = undefined
+    await broker?.close().catch(() => undefined)
   }
 
   private async probeRouter(): Promise<boolean> {

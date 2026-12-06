@@ -1,7 +1,7 @@
 # ADR-0005 — DevKit-managed MCPWorkers Tool Router Runtime
 
 **Status:** Accepted
-**Date:** 2026-12-03
+**Date:** 2026-12-03; W0-09 implementation accepted 2026-12-06
 **Scope:** Windows x64 implementation baseline; other platforms require separate acceptance
 **Depends on:** [ADR-0004](ADR-0004-mcpworkers-tool-router-data-plane.md), MCPWorkers ADR-015
 
@@ -39,7 +39,7 @@ ADR-0004 intentionally withheld process lifecycle authority until a separate pro
    - the existing caller-admin CLI entrypoint, preserving its current packaged path and behavior;
    - a separate service entrypoint built from MCPWorkers platform/tool-router/src/main.ts.
 2. The service process is launched through the Electron-bundled Node runtime with ELECTRON_RUN_AS_NODE=1, the serve command, and a minimal validated environment. The existing caller-admin CLI must not be repurposed as the long-running service entrypoint.
-3. The only required runtime configuration is the already validated MCPWORKERS_DATA_ROOT, fixed loopback Manager URL, and fixed Router port. No secret value, Manager token or caller token may appear in process arguments or environment variables.
+3. The only required runtime configuration is the already validated MCPWORKERS_DATA_ROOT, fixed loopback Manager URL, and fixed Router port. No raw Manager token, caller token, Worker endpoint credential or KeePassXC password may appear in process arguments, ordinary environment configuration or persisted runtime metadata. The unlock pipe locator and random one-use broker capability are the only transient bootstrap values passed to the Router environment; the Worker Manager secret module captures and immediately deletes them from process.env.
 4. The Windows process-control adapter does not provide graceful shutdown. Therefore MCPWorkers Tool Router must support a session-scoped named-pipe shutdown handshake, equivalent in principle to the existing Manager Runtime contract:
    - DevKit creates a random pipe path for the current start attempt;
    - Router connects and sends a bounded READY handshake;
@@ -57,7 +57,7 @@ The following identities remain independent:
 - **Tool Router caller credential:** a per-project/profile caller token with an explicit tool allowlist, provisioned by DevKit through the caller-admin CLI and stored only in DevKit's OS-backed encrypted secret store.
 - **Worker endpoint credential:** an opaque per-Worker credential reference resolved by the MCPWorkers Secret Provider when routing to that Worker.
 
-DevKit must not create, rotate, retrieve, log, pass in process arguments, or persist the raw Manager read token. The Router process resolves it through the MCPWorkers Secret Provider using the dedicated external-client reference. DevKit may check that the configured KeePassXC provider is available/unlocked before requesting Router startup, but it does not become a proxy for the Manager credential.
+DevKit must not create, rotate, retrieve, log, pass in process arguments, or persist the raw Manager read token. The Router process resolves it through the MCPWorkers Secret Provider using the dedicated external-client reference. For headless startup, the separate DevKit Tool Router Unlock Broker may provide a one-use KeePassXC database master password only for `mcpworkers-manager / tool-router-manager-read`. It uses a current-user-only named pipe, OS-verified Router PID, random one-use capability, exact credential identity and bounded frames. The password is requested through the secure console prompt and is never placed in the Router environment, Manager API payloads, Renderer state or logs. This broker is distinct from the LocalMCP upstream Credential Broker and must not be reused for Worker endpoint credentials or DSB-11.
 
 Caller tokens are delivered only from DevKit Main Process to Aggregator Main Process over the existing inherited control pipe. They must not enter Renderer state, project files, logs, generic IPC payloads or process arguments. Each profile receives a distinct caller identity and allowlist until the Tool Router contract explicitly supports project/profile scoping.
 
@@ -97,6 +97,7 @@ Caller tokens are delivered only from DevKit Main Process to Aggregator Main Pro
 - Router cannot start before Manager readiness or without its dedicated workers.read credential.
 - No raw Manager, caller or Worker token appears in process arguments, environment, logs, renderer state or persisted runtime metadata.
 - Router start/stop/health/ownership are independent from Manager and Worker Instance status.
+- The headless KeePassXC Unlock Broker accepts only one process-bound request for the exact Router Manager read credential, fails closed on PID/capability/identity mismatch, and passes development and packaged Windows acceptance using disposable vault/data roots.
 - DevKit-managed Manager + Router start and shutdown in dependency order.
 - An external Manager is never stopped by DevKit.
 - Unknown Router process ownership and port conflicts fail closed.
@@ -107,4 +108,4 @@ Caller tokens are delivered only from DevKit Main Process to Aggregator Main Pro
 
 - ADR-0004 remains authoritative for the Tool Router data-plane boundary; this ADR only authorizes DevKit process supervision under the constraints above.
 - The current Tool Router remains Windows-first for DevKit-managed lifecycle. Other platforms require their own process-control and packaging acceptance.
-- A real authenticated Worker pilot and live KeePassXC/Manager startup acceptance remain separate gates. Passing fixture and sidecar tests does not establish production readiness.
+- The Windows x64 W0-09 development and packaged sidecar acceptance passed on 2026-12-06 with disposable KeePassXC and Manager data. Full Windows reboot acceptance remains a separate operational-readiness gate; broader live Aggregator → Tool Router → Worker execution remains separate.
