@@ -40,6 +40,7 @@
     "test:tool-router-unlock-handoff:packaged": "node scripts/test-tool-router-unlock-handoff.mjs --packaged",
     "test:agent-tool-router-e2e": "node scripts/test-agent-tool-router-e2e.mjs",
     "test:mcpworkers-devkit-client": "node --import ./scripts/register-electron-test-loader.mjs ./scripts/test-mcpworkers-devkit-client.mjs",
+    "test:mcpworkers-devkit-client:keepassxc": "node --import ./scripts/register-electron-test-loader.mjs ./scripts/test-mcpworkers-devkit-client.mjs --keepassxc",
     "test:tool-router-sidecars:packaged": "node scripts/test-tool-router-caller-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged && node scripts/test-tool-router-service-sidecar.cjs --packaged --locked-keepassxc && npm run test:tool-router-unlock-handoff:packaged",
     "test:manager-provisioning": "node scripts/run-mcpworkers-provisioning-integration.cjs",
     "test:manager-provisioning:real-release": "node scripts/run-mcpworkers-provisioning-integration.cjs",
