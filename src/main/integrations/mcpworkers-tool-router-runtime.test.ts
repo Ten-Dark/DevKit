@@ -94,6 +94,12 @@ describe('McpWorkersToolRouterRuntime', () => {
       managerConfig: { getDataRoot: () => temporaryRoot },
       resolveLaunchSpec: vi.fn(async () => launchSpec),
       createShutdownPipe: vi.fn(async () => pipe),
+      createUnlockHandoff: vi.fn(async () => ({
+        pipePath: '\\\\\\\\.\\\\pipe\\\\unlock-fixture',
+        complete: vi.fn(async (_routerPid: number, password: Buffer) => { password.fill(0) }),
+        close: vi.fn(async () => undefined),
+      })),
+      consumeKeePassXCUnlockPassword: vi.fn(() => Buffer.from('fixture-unlock-password', 'utf8')),
       fetchImpl: fetchImpl as typeof fetch,
       readinessTimeoutMs: 500,
       readinessPollIntervalMs: 25,
@@ -115,7 +121,7 @@ describe('McpWorkersToolRouterRuntime', () => {
         MCPWORKERS_TOOL_ROUTER_PORT: '43128',
       }),
     }))
-    expect(pipe.waitForConnection).toHaveBeenCalledWith(500)
+    expect(pipe.waitForConnection).toHaveBeenCalledWith(1_000)
     if (state.state !== 'managed') throw new Error('Expected managed Router state.')
     expect(state.pid).toBe(4321)
   })

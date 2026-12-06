@@ -35,6 +35,7 @@ import { SecretProviderRegistry } from './secrets/secret-provider.js'
 import { KeePassXCProvider } from './secrets/keepassxc-provider.js'
 import { promptForSecureConsolePassword } from './secrets/secure-console-prompt.js'
 import { createKeePassXCUnlockGate } from './secrets/keepassxc-unlock-gate.js'
+import { createMcpWorkersToolRouterUnlockHandoff } from './integrations/mcpworkers-tool-router-unlock-handoff.js'
 
 
 // Allow isolated/portable deployments to select a dedicated user-data directory.
@@ -265,7 +266,19 @@ if (!hasSingleInstanceLock) {
         processManager: runtime.processManager,
         managerClient: mcpWorkersClient,
         managerConfig: mcpWorkersManagerConfig,
-        resolveLaunchSpec: async (dataRoot, shutdownPipePath) => {
+        createUnlockHandoff: async () => {
+          if (!ensureKeePassXCUnlocked) throw new Error('KeePassXC is unavailable for Tool Router startup.')
+          await ensureKeePassXCUnlocked()
+          const helperPath = app.isPackaged
+            ? path.join(process.resourcesPath, 'native', 'DevKit.ToolRouterUnlock.exe')
+            : path.join(app.getAppPath(), 'resources', 'native', 'DevKit.ToolRouterUnlock.exe')
+          return createMcpWorkersToolRouterUnlockHandoff(helperPath)
+        },
+        consumeKeePassXCUnlockPassword: () => {
+          if (!keepassxcProvider) throw new Error('KeePassXC is unavailable for Tool Router startup.')
+          return keepassxcProvider.consumeUnlockPasswordForToolRouter()
+        },
+        resolveLaunchSpec: async (dataRoot, shutdownPipePath, unlockPipePath) => {
           if (process.platform !== 'win32') return null
 
           const serviceEntry = app.isPackaged
@@ -292,7 +305,6 @@ if (!hasSingleInstanceLock) {
               || !managerPathsStat.isFile() || managerPathsStat.isSymbolicLink()
               || !managerClientsStat.isFile() || managerClientsStat.isSymbolicLink()
               || !managerSecretsStat.isFile() || managerSecretsStat.isSymbolicLink()) return null
-
           } catch {
             return null
           }
@@ -308,6 +320,7 @@ if (!hasSingleInstanceLock) {
               MCPWORKERS_TOOL_ROUTER_PORT: '43128',
               MCPWORKERS_WORKER_MANAGER_RUNTIME_DIR: managerRuntimeDirectory,
               DEVKIT_MCPWORKERS_TOOL_ROUTER_SHUTDOWN_PIPE: shutdownPipePath,
+              ...(unlockPipePath ? { MCPWORKERS_TOOL_ROUTER_KEEPASSXC_UNLOCK_PIPE: unlockPipePath } : {}),
             },
           }
         },
@@ -321,6 +334,7 @@ if (!hasSingleInstanceLock) {
         || existingToolRouterService.readinessProbe?.url !== MCPWORKERS_TOOL_ROUTER_SERVICE.readinessProbe?.url) {
         throw new Error('The registered MCPWorkers Tool Router service uses an incompatible Runtime contract.')
       }
+
       registerMcpWorkersHandlers(mcpWorkersClient, {
         credentialClient: mcpWorkersCredentialClient,
         managerRuntime: mcpWorkersManagerRuntime,

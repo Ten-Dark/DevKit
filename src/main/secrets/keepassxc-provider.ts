@@ -293,6 +293,15 @@ export class KeePassXCProvider implements SecretProvider {
     this.cacheUnlockPassword(password)
   }
 
+  consumeUnlockPasswordForToolRouter(): Buffer {
+    if (!this.hasActiveUnlockSession() || !this.cachedUnlock) {
+      throw new Error('KeePassXC unlock session is unavailable for Tool Router startup.')
+    }
+    const password = Buffer.from(this.cachedUnlock.password)
+    this.clearCachedUnlock()
+    return password
+  }
+
   private takeCachedUnlockPassword(): string | null {
     if (!this.hasActiveUnlockSession() || !this.cachedUnlock) return null
     const password = this.cachedUnlock.password.toString('utf8')

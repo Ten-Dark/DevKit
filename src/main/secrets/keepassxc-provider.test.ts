@@ -118,6 +118,21 @@ describe('KeePassXCProvider', () => {
     }
   })
 
+  it('consumes the cached unlock once for Tool Router and clears the provider session', () => {
+    const provider = new KeePassXCProvider({ cliPath: path.resolve('keepassxc-cli') })
+    provider.unlockSession('master-password')
+
+    const password = provider.consumeUnlockPasswordForToolRouter()
+    try {
+      expect(password.toString('utf8')).toBe('master-password')
+      expect(provider.hasActiveUnlockSession()).toBe(false)
+      expect(() => provider.consumeUnlockPasswordForToolRouter())
+        .toThrow(/unlock session is unavailable/)
+    } finally {
+      password.fill(0)
+    }
+  })
+
   it('reuses the short-lived in-memory unlock from entry browsing for the selected credential', async () => {
     directory = await fs.mkdtemp(path.join(os.tmpdir(), 'devkit-kpxc-'))
     const cliPath = path.join(directory, 'keepassxc-cli.exe')

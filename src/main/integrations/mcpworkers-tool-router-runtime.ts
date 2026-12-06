@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises'
+import path from 'node:path'
 import net, { type Server, type Socket } from 'node:net'
 import { randomUUID } from 'node:crypto'
-import path from 'node:path'
+import type { McpWorkersToolRouterUnlockHandoff } from './mcpworkers-tool-router-unlock-handoff.js'
 import type { ProcessObservation, ServiceDefinition } from '../core/contracts.js'
 import type { ProcessLaunchSpec, ProcessManager } from '../core/process-manager.js'
 import type { McpWorkersClient } from './mcpworkers-client.js'
@@ -41,8 +42,10 @@ export interface McpWorkersToolRouterRuntimeOptions {
   processManager: Pick<ProcessManager, 'start' | 'stop' | 'getObservation'>
   managerClient: Pick<McpWorkersClient, 'getHealth'>
   managerConfig: Pick<McpWorkersManagerRuntimeConfigStore, 'getDataRoot'>
-  resolveLaunchSpec: (dataRoot: string, shutdownPipePath: string) => Promise<ProcessLaunchSpec | null>
+  resolveLaunchSpec: (dataRoot: string, shutdownPipePath: string, unlockPipePath?: string) => Promise<ProcessLaunchSpec | null>
   createShutdownPipe?: () => Promise<ToolRouterShutdownPipeServer>
+  createUnlockHandoff?: () => Promise<McpWorkersToolRouterUnlockHandoff>
+  consumeKeePassXCUnlockPassword?: () => Buffer
   readinessTimeoutMs?: number
   readinessPollIntervalMs?: number
   shutdownTimeoutMs?: number
@@ -205,6 +208,9 @@ export class McpWorkersToolRouterRuntime {
   private readonly managerConfig: McpWorkersToolRouterRuntimeOptions['managerConfig']
   private readonly resolveLaunchSpec: McpWorkersToolRouterRuntimeOptions['resolveLaunchSpec']
   private readonly createShutdownPipe: () => Promise<ToolRouterShutdownPipeServer>
+  private readonly createUnlockHandoff?: () => Promise<McpWorkersToolRouterUnlockHandoff>
+  private readonly consumeKeePassXCUnlockPassword?: () => Buffer
+  private unlockHandoff?: McpWorkersToolRouterUnlockHandoff
   private readonly readinessTimeoutMs: number
   private readonly readinessPollIntervalMs: number
   private readonly shutdownTimeoutMs: number
@@ -227,14 +233,15 @@ export class McpWorkersToolRouterRuntime {
     this.managerConfig = options.managerConfig
     this.resolveLaunchSpec = options.resolveLaunchSpec
     this.createShutdownPipe = options.createShutdownPipe ?? createMcpWorkersToolRouterShutdownPipeServer
-    this.readinessTimeoutMs = Math.max(500, options.readinessTimeoutMs ?? 15_000)
+    this.createUnlockHandoff = options.createUnlockHandoff
+    this.consumeKeePassXCUnlockPassword = options.consumeKeePassXCUnlockPassword
+    this.readinessTimeoutMs = Math.max(1_000, options.readinessTimeoutMs ?? 15_000)
     this.readinessPollIntervalMs = Math.max(25, options.readinessPollIntervalMs ?? 250)
     this.shutdownTimeoutMs = Math.max(500, options.shutdownTimeoutMs ?? 8_000)
     this.fetchImpl = options.fetchImpl ?? fetch
     this.now = options.now ?? Date.now
     this.delay = options.delay ?? wait
   }
-
   getState(): McpWorkersToolRouterRuntimeState {
     return this.state
   }
@@ -366,28 +373,46 @@ export class McpWorkersToolRouterRuntime {
 
     const pipe = await this.createShutdownPipe()
     this.shutdownPipe = pipe
+    let unlockHandoff: McpWorkersToolRouterUnlockHandoff | undefined
+    let unlockPassword: Buffer | undefined
     try {
-      const launchSpec = await this.resolveLaunchSpec(dataRoot, pipe.path)
+      if (!this.createUnlockHandoff || !this.consumeKeePassXCUnlockPassword) {
+        throw new Error('KeePassXC unlock handoff is not configured for the packaged Tool Router.')
+      }
+      unlockHandoff = await this.createUnlockHandoff()
+      this.unlockHandoff = unlockHandoff
+      unlockPassword = this.consumeKeePassXCUnlockPassword()
+      const launchSpec = await this.resolveLaunchSpec(dataRoot, pipe.path, unlockHandoff.pipePath)
       if (!launchSpec) throw new Error('The packaged MCPWorkers Tool Router service entrypoint is unavailable.')
       const process = await this.processManager.start(MCPWORKERS_TOOL_ROUTER_SERVICE, launchSpec)
       this.startedByThisSession = true
+      const observation = await this.processManager.getObservation(MCPWORKERS_TOOL_ROUTER_SERVICE.id)
+      const routerPid = observation.state === 'present' && observation.identityVerified
+        ? observation.pid ?? process.pid
+        : undefined
+      if (!routerPid) throw new Error('Tool Router process identity could not be verified for KeePassXC unlock handoff.')
+      await unlockHandoff.complete(routerPid, unlockPassword)
+      unlockPassword = undefined
       await Promise.all([
         pipe.waitForConnection(this.readinessTimeoutMs),
         this.waitForReadiness(),
       ])
-      const observation = await this.processManager.getObservation(MCPWORKERS_TOOL_ROUTER_SERVICE.id)
-      if (observation.state !== 'present' || !observation.identityVerified) {
+      const readyObservation = await this.processManager.getObservation(MCPWORKERS_TOOL_ROUTER_SERVICE.id)
+      if (readyObservation.state !== 'present' || !readyObservation.identityVerified) {
         throw new Error('Tool Router process ownership could not be verified after startup.')
       }
       this.state = {
         state: 'managed',
         ownership: 'devkit',
-        ...(observation.pid ? { pid: observation.pid } : process.pid ? { pid: process.pid } : {}),
-        detail: 'DevKit-owned Tool Router passed its shutdown handshake and loopback readiness check.',
+        ...(readyObservation.pid ? { pid: readyObservation.pid } : {}),
+        detail: 'DevKit-owned Tool Router passed its KeePassXC unlock, shutdown handshake and loopback readiness checks.',
       }
       return this.state
     } catch (error) {
+      unlockPassword?.fill(0)
       await this.stopOwnedProcess()
+      await unlockHandoff?.close().catch(() => undefined)
+      this.unlockHandoff = undefined
       if (this.state.state !== 'blocked') {
         this.state = {
           state: 'unavailable',
@@ -430,6 +455,8 @@ export class McpWorkersToolRouterRuntime {
     if (!this.startedByThisSession) {
       await this.shutdownPipe?.close()
       this.shutdownPipe = undefined
+      await this.unlockHandoff?.close()
+      this.unlockHandoff = undefined
       return this.state
     }
 
@@ -473,6 +500,8 @@ export class McpWorkersToolRouterRuntime {
 
     await this.shutdownPipe?.close()
     this.shutdownPipe = undefined
+    await this.unlockHandoff?.close()
+    this.unlockHandoff = undefined
     this.startedByThisSession = false
     this.state = {
       state: 'unavailable',
