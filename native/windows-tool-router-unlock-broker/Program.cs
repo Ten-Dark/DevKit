@@ -9,13 +9,15 @@ internal static partial class Program
 {
     private const int MaxFrameBytes = 8 * 1024;
     private const int MaxPasswordBytes = 4 * 1024;
+    private const long MaxCapabilityTtlMs = 30_000;
     private static string _capability = string.Empty;
+    private static long _capabilityExpiresAtUnixMs;
     private static uint _routerPid;
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetNamedPipeClientProcessId(IntPtr pipe, out uint clientProcessId);
 
-    private sealed record InitMessage(string? Type, string? Capability);
+    private sealed record InitMessage(string? Type, string? Capability, long? ExpiresAtUnixMs);
     private sealed record UnlockRequest(
         string? Type,
         string? RequestId,
@@ -81,8 +83,13 @@ internal static partial class Program
             return 2;
         }
 
-        if (init?.Type != "init" || !IsHexCapability(init.Capability ?? string.Empty)) return 2;
+        var nowUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (init?.Type != "init" || !IsHexCapability(init.Capability ?? string.Empty)
+            || init.ExpiresAtUnixMs is null
+            || init.ExpiresAtUnixMs <= nowUnixMs
+            || init.ExpiresAtUnixMs > nowUnixMs + MaxCapabilityTtlMs) return 2;
         _capability = init.Capability!;
+        _capabilityExpiresAtUnixMs = init.ExpiresAtUnixMs.Value;
 
         try
         {
@@ -99,6 +106,12 @@ internal static partial class Program
             using (var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(15)))
             {
                 await pipe.WaitForConnectionAsync(connectTimeout.Token);
+            }
+
+            if (IsCapabilityExpired())
+            {
+                await WritePipeResponseAsync(pipe, new PipeResponse(null, false, null, "Unlock capability expired."));
+                return 7;
             }
 
             if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle.DangerousGetHandle(), out var actualPid)
@@ -127,6 +140,12 @@ internal static partial class Program
             catch
             {
                 request = null;
+            }
+
+            if (IsCapabilityExpired())
+            {
+                await WritePipeResponseAsync(pipe, new PipeResponse(request?.RequestId, false, null, "Unlock capability expired."));
+                return 7;
             }
 
             if (request is null || request.Type != "unlock"
@@ -191,6 +210,9 @@ internal static partial class Program
         value.Length is > 0 and <= 200
         && value.StartsWith("devkit-mcpworkers-tool-router-unlock-", StringComparison.Ordinal)
         && value.All(character => char.IsAsciiLetterOrDigit(character) || character == '-');
+
+    private static bool IsCapabilityExpired() =>
+        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= _capabilityExpiresAtUnixMs;
 
     private static bool IsHexCapability(string value) =>
         value.Length == 64 && value.All(char.IsAsciiHexDigit);

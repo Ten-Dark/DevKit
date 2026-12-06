@@ -35,6 +35,14 @@ describe('MCPWorkers Tool Router unlock broker', () => {
     vi.restoreAllMocks()
   })
 
+  it('rejects a capability TTL longer than the fixed security maximum', async () => {
+    await expect(createMcpWorkersToolRouterUnlockBroker({
+      helperPath,
+      promptForPassword: async () => 'unused',
+      capabilityTtlMs: 30_001,
+    })).rejects.toThrow('MCPWorkers Tool Router unlock capability TTL is invalid.')
+  })
+
   it('delivers only the one-time vault unlock password to the verified Router process', async () => {
     const promptForPassword = vi.fn(async () => 'fixture-only-password')
     const broker = await createMcpWorkersToolRouterUnlockBroker({
@@ -59,6 +67,38 @@ describe('MCPWorkers Tool Router unlock broker', () => {
       child.stdin.end('START')
       await expect(waitForExit(child)).resolves.toBe(0)
       expect(promptForPassword).toHaveBeenCalledOnce()
+    } finally {
+      child.kill()
+      await broker.close()
+    }
+  })
+
+  it('expires an unused capability before accepting a Router request', async () => {
+    const promptForPassword = vi.fn(async () => 'must-not-be-requested')
+    const broker = await createMcpWorkersToolRouterUnlockBroker({
+      helperPath,
+      promptForPassword,
+      capabilityTtlMs: 1_000,
+    })
+    const child = spawn(process.execPath, ['-e', clientScript], {
+      windowsHide: true,
+      stdio: ['pipe', 'ignore', 'pipe'],
+      env: {
+        ...process.env,
+        DEVKIT_UNLOCK_PIPE: broker.path,
+        DEVKIT_UNLOCK_CAPABILITY: broker.capability,
+        DEVKIT_UNLOCK_WORKER: 'mcpworkers-manager',
+        DEVKIT_UNLOCK_CREDENTIAL: 'tool-router-manager-read',
+        DEVKIT_UNLOCK_EXPECT: 'failure',
+      },
+    })
+    try {
+      if (!child.pid || !child.stdin) throw new Error('Test Router client did not start.')
+      await broker.bindRouterPid(child.pid)
+      await new Promise(resolve => setTimeout(resolve, 1_100))
+      child.stdin.end('START')
+      await expect(waitForExit(child)).resolves.toBe(0)
+      expect(promptForPassword).not.toHaveBeenCalled()
     } finally {
       child.kill()
       await broker.close()

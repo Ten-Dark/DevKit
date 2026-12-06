@@ -8,6 +8,7 @@ const PIPE_NAMESPACE = 'devkit-mcpworkers-tool-router-unlock-'
 const MAX_MESSAGE_BYTES = 8 * 1024
 const MAX_PASSWORD_BYTES = 4 * 1024
 const HELPER_READY_TIMEOUT_MS = 10_000
+const MAX_CAPABILITY_TTL_MS = 30_000
 
 export interface ToolRouterUnlockBroker {
   readonly path: string
@@ -22,6 +23,7 @@ export interface ToolRouterUnlockBrokerOptions {
   pipePath?: string
   capability?: string
   spawnImpl?: typeof nodeSpawn
+  capabilityTtlMs?: number
 }
 
 function writeResponse(child: ChildProcess, payload: Record<string, unknown>): void {
@@ -41,7 +43,10 @@ export async function createMcpWorkersToolRouterUnlockBroker(
   if (!path.isAbsolute(options.helperPath) || options.helperPath.length > 4_096) {
     throw new Error('MCPWorkers Tool Router unlock helper path is invalid.')
   }
-
+  const capabilityTtlMs = options.capabilityTtlMs ?? MAX_CAPABILITY_TTL_MS
+  if (!Number.isSafeInteger(capabilityTtlMs) || capabilityTtlMs <= 0 || capabilityTtlMs > MAX_CAPABILITY_TTL_MS) {
+    throw new Error('MCPWorkers Tool Router unlock capability TTL is invalid.')
+  }
 
   const pipePath = options.pipePath ?? PIPE_PREFIX + PIPE_NAMESPACE + randomUUID()
   if (!pipePath.startsWith(PIPE_PREFIX + PIPE_NAMESPACE) || pipePath.length > 240
@@ -62,10 +67,12 @@ export async function createMcpWorkersToolRouterUnlockBroker(
   let ready = false
   let requestHandled = false
   let readyReject: ((error: Error) => void) | undefined
+  let capabilityExpiresAtUnixMs = 0
 
   const startHelper = async (pid: number): Promise<void> => {
     if (child) throw new Error('MCPWorkers Tool Router unlock helper is already running.')
     routerPid = pid
+    capabilityExpiresAtUnixMs = Date.now() + capabilityTtlMs
     child = spawnImpl(options.helperPath, [pipeName, String(pid)], {
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'ignore'],
@@ -73,7 +80,7 @@ export async function createMcpWorkersToolRouterUnlockBroker(
     if (!child.stdout || !child.stdin) {
       throw new Error('MCPWorkers Tool Router unlock helper could not open its control channel.')
     }
-    child.stdin.write(JSON.stringify({ type: 'init', capability }) + '\n')
+    child.stdin.write(JSON.stringify({ type: 'init', capability, expiresAtUnixMs: capabilityExpiresAtUnixMs }) + '\n')
 
     lines = createInterface({ input: child.stdout, crlfDelay: Infinity })
     let readyResolve!: () => void
@@ -111,7 +118,7 @@ export async function createMcpWorkersToolRouterUnlockBroker(
             || routerPid === null || request.clientPid !== routerPid
             || request.workerId !== 'mcpworkers-manager'
             || request.credentialId !== 'tool-router-manager-read'
-            || requestHandled) {
+            || requestHandled || Date.now() >= capabilityExpiresAtUnixMs) {
             throw new Error('The Tool Router process is not authorized to request KeePassXC unlock.')
           }
           requestHandled = true
