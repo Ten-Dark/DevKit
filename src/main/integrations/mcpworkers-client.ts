@@ -327,6 +327,7 @@ export class McpWorkersClient {
   private initialized = false
   private initializationError: string | null = null
   private readonly pendingPackageApprovals = new Map<string, { challenge: string; preview: McpWorkersPackageProvisioningPreview }>()
+  private readonly pendingLifecycleKeys = new Map<string, string>()
 
   constructor(options: McpWorkersClientOptions) {
     this.baseUrl = validateBaseUrl(options.baseUrl ?? DEFAULT_BASE_URL)
@@ -432,6 +433,13 @@ export class McpWorkersClient {
         const body: unknown = await readJsonBounded(response, 16 * 1024)
         if (isRecord(body) && isRecord(body.error) && typeof body.error.code === 'string') code = body.error.code
       } catch { /* Do not expose arbitrary response content. */ }
+      if (code === 'OUTCOME_UNKNOWN') {
+        throw new McpWorkersApiError(
+          'The lifecycle request may have taken effect, but MCPWorkers could not confirm the result. Inspect the Worker state before issuing another lifecycle action.',
+          response.status,
+          code,
+        )
+      }
       if (response.status === 409) {
         throw new McpWorkersApiError(
           'The Worker state changed or the requested action is not currently allowed. Refresh the Worker list and review its current state before retrying.',
@@ -720,11 +728,13 @@ export class McpWorkersClient {
   dispose(): void {
     this.token = null
     this.pendingPackageApprovals.clear()
+    this.pendingLifecycleKeys.clear()
   }
 
   async disconnect(): Promise<boolean> {
     const hadConnection = Boolean(this.secretReference || this.token || this.initializationError)
     this.pendingPackageApprovals.clear()
+    this.pendingLifecycleKeys.clear()
     this.token = null
     this.secretReference = null
     this.initializationError = null
@@ -836,11 +846,31 @@ export class McpWorkersClient {
     return this.getInstanceCredentials(instanceId)
   }
 
-  async lifecycle(instanceId: string, action: 'start' | 'stop' | 'restart'): Promise<unknown> {
+  async lifecycle(instanceId: string, action: 'start' | 'stop' | 'restart', idempotencyKey?: string): Promise<unknown> {
     if (!/^[0-9a-f-]{36}$/i.test(instanceId)) throw new Error('MCPWorkers Instance ID is invalid.')
-    return this.request('/v1/instances/' + encodeURIComponent(instanceId) + '/lifecycle', {
-      method: 'POST',
-      body: JSON.stringify({ action }),
-    }, 120_000)
+    const operationKey = instanceId + ':' + action
+    const key = idempotencyKey ?? this.pendingLifecycleKeys.get(operationKey) ?? randomUUID()
+    if (key.length < 16 || key.length > 128
+      || [...key].some((char) => char.charCodeAt(0) < 33 || char.charCodeAt(0) > 126)) {
+      throw new Error('MCPWorkers lifecycle idempotency key is invalid.')
+    }
+    this.pendingLifecycleKeys.set(operationKey, key)
+    try {
+      const result = await this.request<unknown>('/v1/instances/' + encodeURIComponent(instanceId) + '/lifecycle', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify({ action }),
+      }, 120_000)
+      if (isRecord(result) && isRecord(result.operation)
+        && ['succeeded', 'failed'].includes(String(result.operation.state))) {
+        this.pendingLifecycleKeys.delete(operationKey)
+      }
+      return result
+    } catch (error) {
+      if (error instanceof McpWorkersApiError && error.status === 409 && error.code !== 'OUTCOME_UNKNOWN') {
+        this.pendingLifecycleKeys.delete(operationKey)
+      }
+      throw error
+    }
   }
 }
