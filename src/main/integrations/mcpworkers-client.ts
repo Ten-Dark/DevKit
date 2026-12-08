@@ -308,6 +308,7 @@ export class McpWorkersApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly operationId?: string,
   ) {
     super(message)
     this.name = 'McpWorkersApiError'
@@ -429,17 +430,24 @@ export class McpWorkersClient {
     if (response.status === 403) throw new McpWorkersApiError('The DevKit client does not have permission for this MCPWorkers operation.', 403, 'INSUFFICIENT_SCOPE')
     if (!response.ok) {
       let code: string | undefined
+      let operationId: string | undefined
       try {
         const body: unknown = await readJsonBounded(response, 16 * 1024)
-        if (isRecord(body) && isRecord(body.error) && typeof body.error.code === 'string') code = body.error.code
+        if (isRecord(body)) {
+          if (isRecord(body.error) && typeof body.error.code === 'string') code = body.error.code
+          if (isRecord(body.operation) && typeof body.operation.id === 'string') operationId = body.operation.id
+          else if (typeof body.operationId === 'string') operationId = body.operationId
+        }
       } catch { /* Do not expose arbitrary response content. */ }
       if (code === 'OUTCOME_UNKNOWN') {
         throw new McpWorkersApiError(
           'The lifecycle request may have taken effect, but MCPWorkers could not confirm the result. Inspect the Worker state before issuing another lifecycle action.',
           response.status,
           code,
+          operationId,
         )
       }
+
       if (response.status === 409) {
         throw new McpWorkersApiError(
           'The Worker state changed or the requested action is not currently allowed. Refresh the Worker list and review its current state before retrying.',
@@ -734,7 +742,8 @@ export class McpWorkersClient {
   async disconnect(): Promise<boolean> {
     const hadConnection = Boolean(this.secretReference || this.token || this.initializationError)
     this.pendingPackageApprovals.clear()
-    this.pendingLifecycleKeys.clear()
+    // Keep pending lifecycle keys across an explicit disconnect/reconnect. The Manager may
+    // still have an outcome-unknown operation that must be replayed with the same key.
     this.token = null
     this.secretReference = null
     this.initializationError = null
