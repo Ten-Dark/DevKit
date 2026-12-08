@@ -314,12 +314,13 @@ describe('McpWorkersClient', () => {
       })
   })
 
-  it('treats ambiguous lifecycle outcomes as non-retryable operator reconciliation', async () => {
-
+  it('treats ambiguous lifecycle outcomes as non-retryable until explicit reconciliation', async () => {
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(response(200, { definitions: [] }))
       .mockResolvedValueOnce(response(502, { error: { code: 'OUTCOME_UNKNOWN', message: 'do not expose', retryable: false } }))
       .mockResolvedValueOnce(response(409, { error: { code: 'OUTCOME_UNKNOWN', message: 'do not expose', retryable: false } }))
+      .mockResolvedValueOnce(response(200, { operation: { instanceId: '00000000-0000-4000-8000-000000000001', action: 'restart', state: 'reconciled' } }))
+      .mockResolvedValueOnce(response(200, { operation: { state: 'succeeded' } }))
     const client = await createClient(fetchImpl)
     await client.connect(reference, 'master-password')
 
@@ -332,6 +333,12 @@ describe('McpWorkersClient', () => {
     const firstHeaders = fetchImpl.mock.calls[1]?.[1]?.headers as Record<string, string>
     const retryHeaders = fetchImpl.mock.calls[2]?.[1]?.headers as Record<string, string>
     expect(retryHeaders['Idempotency-Key']).toBe(firstHeaders['Idempotency-Key'])
+
+    await client.reconcileLifecycleOperation(instanceId, 'stopped', '2026-12-08T04:00:00.000Z')
+    expect(fetchImpl.mock.calls[3]?.[0]).toEqual(new URL('http://127.0.0.1:43127/v1/lifecycle-operations/' + instanceId + '/reconcile'))
+    await client.lifecycle(instanceId, 'restart')
+    const newHeaders = fetchImpl.mock.calls[4]?.[1]?.headers as Record<string, string>
+    expect(newHeaders['Idempotency-Key']).not.toBe(firstHeaders['Idempotency-Key'])
   })
 
   it('rejects invalid Instance IDs and unsupported lifecycle actions', async () => {

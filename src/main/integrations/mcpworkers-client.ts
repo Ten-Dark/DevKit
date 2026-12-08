@@ -873,4 +873,29 @@ export class McpWorkersClient {
       throw error
     }
   }
+  async getLifecycleOperation(operationId: string): Promise<unknown> {
+    if (!/^[0-9a-f-]{36}$/i.test(operationId)) throw new Error('MCPWorkers lifecycle operation ID is invalid.')
+    return this.request('/v1/lifecycle-operations/' + encodeURIComponent(operationId))
+  }
+
+  async reconcileLifecycleOperation(
+    operationId: string,
+    expectedRuntimeState: string,
+    expectedUpdatedAt: string,
+  ): Promise<unknown> {
+    if (!/^[0-9a-f-]{36}$/i.test(operationId)) throw new Error('MCPWorkers lifecycle operation ID is invalid.')
+    if (!expectedRuntimeState || expectedRuntimeState.length > 32 || !Number.isFinite(Date.parse(expectedUpdatedAt))) {
+      throw new Error('MCPWorkers lifecycle reconciliation state is invalid.')
+    }
+    const result = await this.request<unknown>('/v1/lifecycle-operations/' + encodeURIComponent(operationId) + '/reconcile', {
+      method: 'POST',
+      body: JSON.stringify({ expectedRuntimeState, expectedUpdatedAt }),
+    }, 120_000)
+    if (isRecord(result) && isRecord(result.operation)
+      && typeof result.operation.instanceId === 'string'
+      && typeof result.operation.action === 'string') {
+      this.pendingLifecycleKeys.delete(result.operation.instanceId + ':' + result.operation.action)
+    }
+    return result
+  }
 }
